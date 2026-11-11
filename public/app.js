@@ -723,7 +723,7 @@ route('/figures', async (params, url) => {
 
 const FIG_COLS = [
   { key: 'name', label: 'Name' },
-  { key: 'people', label: 'People' },
+  { key: 'people', label: 'Race' },
   { key: 'role', label: 'Role' },
   { key: 'born', label: 'Born' },
   { key: 'died', label: 'Died' },
