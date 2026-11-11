@@ -1,0 +1,9 @@
+# runtime world databases (reimportable)
+worlds/
+# test fixtures — large DF exports, not for GitHub
+samples/
+# python
+__pycache__/
+*.pyc
+# macos
+.DS_Store

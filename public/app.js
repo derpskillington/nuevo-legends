@@ -1,0 +1,1459 @@
+// Legends Explorer — SPA frontend. No build step, no deps.
+'use strict';
+
+const API = '';
+const content = document.getElementById('content');
+
+// ---------------------------------------------------------------- helpers
+
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const $ = sel => document.querySelector(sel);
+
+// selected world (persisted); every /api call except /api/worlds & /api/upload is scoped to it
+let WORLD = localStorage.getItem('legends.world') || null;
+function apiUrl(u) {
+  if (u.startsWith('/api/') && !/^\/api\/(worlds|upload)/.test(u) && WORLD)
+    u += (u.includes('?') ? '&' : '?') + 'world=' + encodeURIComponent(WORLD);
+  return u;
+}
+
+async function getJSON(url) {
+  const r = await fetch(API + apiUrl(url));
+  if (!r.ok) {
+    const err = (await r.json().catch(() => ({}))).error || String(r.status);
+    // world vanished (deleted since selection) → fall back to the picker
+    if (r.status === 404 && /world not found/i.test(err) && WORLD) {
+      WORLD = null;
+      localStorage.removeItem('legends.world');
+      try { renderPicker((await getJSON('/api/worlds')).worlds); } catch { /* nothing left */ }
+    }
+    throw new Error(err);
+  }
+  return r.json();
+}
+
+// name caches (loaded once)
+const NAMES = { figures: new Map(), entities: new Map(), sites: new Map(), regions: new Map() };
+async function loadNames() {
+  const d = await getJSON('/api/names');
+  for (const kind of Object.keys(NAMES))
+    for (const row of d[kind]) NAMES[kind].set(Number(row.id), row.name);
+}
+const figName = id => NAMES.figures.get(Number(id)) ?? `figure #${id}`;
+const civName = id => NAMES.entities.get(Number(id)) ?? `civ #${id}`;
+const siteName = id => NAMES.sites.get(Number(id)) ?? `site #${id}`;
+const regionName = id => NAMES.regions.get(Number(id)) ?? `region #${id}`;
+
+const YEAR0 = 1;
+const yearStr = y => (y == null ? '?' : `${y}`);
+
+function raceChip(race, label) {
+  return `<span class="chip race-${esc(race)}">${esc(label ?? race)}</span>`;
+}
+function lifeChip(f) {
+  return f.deathYear == null
+    ? '<span class="chip alive">alive</span>'
+    : `<span class="chip dead">d.${esc(f.deathYear)}</span>`;
+}
+function figLink(id, extra = '') {
+  return `<a href="#/figures/${id}">${esc(figName(id))}</a>${extra}`;
+}
+function civLink(id) { return `<a href="#/civs/${id}">${esc(civName(id))}</a>`; }
+function siteLink(id) { return `<a href="#/sites/${id}">${esc(siteName(id))}</a>`; }
+function regionLink(id) { return `<a href="#/regions/${id}">${esc(regionName(id))}</a>`; }
+
+// ---------------------------------------------------------------- event prose
+
+function evNameOf(ev, role) {
+  const a = (ev.actors || []).find(x => x.role === role);
+  return a ? `<b>${esc(a.name)}</b>` : null;
+}
+function civOf(ev, role) {
+  const c = (ev.civLinks || []).find(x => x.role === role);
+  return c ? `<b>${esc(c.name)}</b>` : null;
+}
+function rawArr(raw, key) {
+  const v = raw[key];
+  if (v == null) return [];
+  return Array.isArray(v) ? v : [v];
+}
+function num(v) { const n = parseInt(v, 10); return Number.isNaN(n) ? null : n; }
+
+function evDesc(ev) {
+  const raw = typeof ev.raw === 'string' ? JSON.parse(ev.raw) : (ev.raw || {});
+  const t = ev.type;
+  const subj = evNameOf(ev, 'subject');
+  const site = ev.site ? `<b>${esc(ev.site.name)}</b>` : null;
+  const region = ev.region ? regionLink(ev.subregionId) : null;
+  const P = parts => parts.filter(Boolean).join(' ');
+  const where = P([site ? `at ${site}` : null, region ? `in ${region}` : null]);
+
+  switch (t) {
+    case 'hf simple battle event': {
+      const a = evNameOf(ev, 'party a'), b = evNameOf(ev, 'party b');
+      const verb = ev.subtype === 'attacked' ? 'attacks' : (ev.subtype || 'fights');
+      return P([`${a} ${verb} ${b}`, where]);
+    }
+    case 'hf died': {
+      const slayer = evNameOf(ev, 'slayer');
+      const race = raw.slayer_race && num(raw.slayer_hfid) == null ? ` by a <b>${esc(String(raw.slayer_race).toLowerCase().replace(/_/g, ' '))}</b>` : '';
+      const cause = raw.cause ? ` of ${esc(String(raw.cause).toLowerCase())}` : '';
+      return P([`${subj} dies${cause}${slayer ? ` at the hands of ${slayer}` : race}`, where]);
+    }
+    case 'hf wounded': return P([`${evNameOf(ev, 'wounded')} wounds ${subj}`, where]);
+    case 'add hf entity link':
+      return `${subj ?? figName(num(raw.hfid))} joins ${civOf(ev, 'civ') ?? civLink(num(raw.civ_id))}${raw.link === 'position' ? ` (position ${esc(raw.position_id)})` : ''}`;
+    case 'remove hf entity link': return `${subj} leaves ${civOf(ev, 'civ') ?? civLink(num(raw.entity_id))}`;
+    case 'add hf site link': return `${figLink(ev.siteId)} link: ${subj ?? figName(num(raw.hfid))}${raw.link_type ? ` (${esc(raw.link_type)})` : ''}`;
+    case 'change hf state': return `${subj} becomes ${esc((raw.state || '').toLowerCase())}`;
+    case 'change hf job': return `${subj} takes up a new post${site ? ` at ${site}` : ''}`;
+    case 'item stolen': return `an item is stolen${site ? ` from ${site}` : ''}`;
+    case 'creature devoured': return P([`a creature is devoured`, where]);
+    case 'add hf hf link': return `${subj} forms a bond with ${evNameOf(ev, 'party b') ?? figName(num(raw.group_2_hfid))}`;
+    case 'hf abducted': return P([`${subj} is abducted by ${evNameOf(ev, 'snatcher')}`, where]);
+    case 'hf travel': return P([`${evNameOf(ev, 'traveler') ?? figLink(num(raw.group_hfid))} travels`, region ? `to ${region}` : null]);
+    case 'created site': return `${civOf(ev, 'civ') ?? civLink(num(raw.civ_id))} founds ${site ?? siteLink(num(raw.site_id))}`;
+    case 'ceremony': return P([`ceremony held by ${civOf(ev, 'civ') ?? civLink(num(raw.civ_id))}`, where]);
+    case 'procession': return P([`procession of ${civOf(ev, 'civ') ?? civLink(num(raw.civ_id))}`, where]);
+    case 'competition': {
+      const win = evNameOf(ev, 'winner');
+      const comps = rawArr(raw, 'competitor_hfid').map(n => figLink(num(n))).join(', ');
+      return P([`competition held${site ? ` at ${site}` : ''}${win ? `, won by ${win}` : ''}`, comps ? `(${comps})` : '']);
+    }
+    case 'performance': return P([`performance by ${civOf(ev, 'civ') ?? civLink(num(raw.civ_id))}`, where]);
+    case 'agreement formed': return `agreement formed${civOf(ev, 'civ') ? ` in ${civOf(ev, 'civ')}` : ''}`;
+    case 'attacked site': return P([`${civOf(ev, 'attacker civ') ?? civLink(num(raw.attacker_civ_id))} attacks ${site ?? siteLink(num(raw.site_id))}${defGen(ev) ? `, opposed by ${defGen(ev)}` : ''}`]);
+    case 'plundered site': return P([`${civOf(ev, 'attacker civ') ?? civLink(num(raw.attacker_civ_id))} plunders ${site}`, where]);
+    case 'destroyed site': return P([`${site ?? siteLink(num(raw.site_id))} is destroyed by ${civOf(ev, 'attacker civ') ?? civLink(num(raw.attacker_civ_id))}`]);
+    case 'razed structure': return P([`a structure at ${site} is razed by ${civOf(ev, 'civ') ?? civLink(num(raw.civ_id))}`]);
+    case 'field battle': return P([`field battle: ${civOf(ev, 'attacker civ') ?? civLink(num(raw.attacker_civ_id))} vs ${civOf(ev, 'defender civ') ?? civLink(num(raw.defender_civ_id))}`, region ? `in ${region}` : null,
+      (evNameOf(ev, 'attacker general') || evNameOf(ev, 'defender general')) ? `led by ${evNameOf(ev, 'attacker general') ?? '?'} and ${evNameOf(ev, 'defender general') ?? '?'}` : '']);
+    case 'entity created': return `${civLink(num(raw.entity_id))} is founded${site ? ` at ${site}` : ''}`;
+    case 'entity relocate': return `${civLink(num(raw.entity_id))} relocates to ${site}`;
+    case 'entity alliance formed': return `${civLink(num(raw.initiating_enid))} forms alliance with ${civLink(num(raw.joining_enid))}`;
+    case 'peace accepted': return `peace is accepted${site ? ` at ${site}` : ''}`;
+    case 'peace rejected': return `peace is rejected${site ? ` at ${site}` : ''}`;
+    case 'written content composed': {
+      const title = raw.title ?? '';
+      return P([`${subj ?? figLink(num(raw.hist_figure_id))} composes <b>“${esc(title)}”</b>`, where]);
+    }
+    case 'artifact created': return `an artifact is crafted${site ? ` at ${site}` : ''}`;
+    case 'artifact stored': return `an artifact is stored${site ? ` in ${site}` : ''}`;
+    case 'assume identity': return P([`${evNameOf(ev, 'trickster') ?? figLink(num(raw.trickster_hfid))} assumes a false identity${civOf(ev, 'target civ') ? ` among ${civOf(ev, 'target civ')}` : ''}`]);
+    case 'hf reunion': {
+      const g1 = evNameOf(ev, 'party a') ?? figLink(num(raw.group_1_hfid));
+      const g2 = rawArr(raw, 'group_2_hfid').map(n => figLink(num(n))).join(', ');
+      return P([`${g1} reunites with ${g2}`, where]);
+    }
+    case 'failed intrigue corruption': return P([`${evNameOf(ev, 'corruptor') ?? figLink(num(raw.corruptor_hfid))} fails to corrupt ${subj}`,
+      raw.method ? `(${esc(raw.method)}, ${esc((raw.action || '').toLowerCase())})` : '', where]);
+    case 'hf convicted': return P([`${subj} is convicted of <b>${esc((raw.crime || '').toLowerCase())}</b>${raw.prison_months ? ` — ${esc(raw.prison_months)} months imprisonment` : ''}`]);
+    case 'entity persecuted': return `${civOf(ev, 'target civ') ?? civLink(num(raw.target_entity_id))} is persecuted`;
+    case 'hf new pet': return P([`${figLink(num(raw.group_hfid))} acquires a pet`, where]);
+    case 'body abused': return P([`a body is abused`, where]);
+    case 'hf equipment purchase': return P([`${subj} purchases equipment`, where]);
+    case 'hf recruited unit type for entity': return `${subj} recruits ${esc((raw.unit_type || '').toLowerCase())} for ${civLink(num(raw.entity_id))}`;
+    case 'hf gains secret goal': return `${subj} gains a secret goal`;
+    case 'hf attacked site': return P([`${subj} attacks ${site}`, where]);
+    case 'hf destroyed site': return P([`${subj} destroys ${site}`, where]);
+    case 'building profile acquired': return `${civLink(num(raw.entity_id)) ?? ''} acquires a building plan`;
+    case 'site dispute': return `dispute over ${site}`;
+    case 'entity primary criminals': return `${civLink(num(raw.entity_id))} designates criminals`;
+    case 'change hf body state': return `${subj}'s body is changed: ${esc((raw.new_race || '').toLowerCase())}`;
+    case 'changed creature type': return `${subj} is changed into ${esc(String(raw.new_race ?? '').toLowerCase().replace(/_/g, ' '))}`;
+    // ---- expanded (legends_plus) snake_case types ----
+    case 'hist_figure_died': return P([`${subj} dies${raw.death_cause ? ` (${esc(String(raw.death_cause).replace(/_/g, ' '))})` : ''}`,
+      evNameOf(ev, 'slayer') ? `slain by ${evNameOf(ev, 'slayer')}` : null, where]);
+    case 'hist_figure_wounded': return P([`${subj} is wounded`,
+      evNameOf(ev, 'wounder') ? `by ${evNameOf(ev, 'wounder')}` : null,
+      raw.injury_type ? `(${esc(String(raw.injury_type).replace(/_/g, ' '))})` : null, where]);
+    case 'add_hf_entity_link': return P([`${subj} joins ${civOf(ev, 'civ') ?? civLink(num(raw.civ))}`,
+      raw.link_type ? `<span class="chip">${esc(raw.link_type)}</span>` : null]);
+    case 'remove_hf_entity_link': return `${subj} leaves ${civOf(ev, 'civ') ?? civLink(num(raw.civ))}`;
+    case 'add_hf_site_link': return P([`${subj} settles at ${site ?? siteLink(num(raw.site))}`,
+      raw.link_type ? `<span class="chip">${esc(raw.link_type)}</span>` : null]);
+    case 'remove_hf_site_link': return `${subj} departs ${site ?? siteLink(num(raw.site))}`;
+    case 'add_hf_hf_link': return P([`${subj} forms a ${esc((raw.link_type || 'bond').replace(/_/g, ' '))}`,
+      evNameOf(ev, 'target') ? `with ${evNameOf(ev, 'target')}` : null]);
+    case 'remove_hf_hf_link': return P([`${subj} severs a ${esc((raw.link_type || 'bond').replace(/_/g, ' '))}`,
+      evNameOf(ev, 'target') ? `with ${evNameOf(ev, 'target')}` : null]);
+    case 'artifact_created': return P([`an artifact is crafted${raw.artifact_id != null ? `: <b>#${esc(raw.artifact_id)}</b>` : ''}`,
+      evNameOf(ev, 'creator') ? `by ${evNameOf(ev, 'creator')}` : null, where]);
+    case 'item_stolen': return P([`a ${esc((raw.item_type || 'item').replace(/_/g, ' '))}${raw.mat ? ` of ${esc(raw.mat)}` : ''} is stolen`,
+      subj ? `by ${subj}` : null, where,
+      num(raw.stash_site) != null ? `→ stashed at ${siteLink(num(raw.stash_site))}` : null]);
+    case 'assume_identity': return P([`${subj} assumes the identity <b>${esc(raw.identity_name || '')}</b>`,
+      num(raw.target) >= 0 ? `targeting ${figLink(num(raw.target))}` : null, where]);
+    case 'creature_devoured': return P([`${subj} devours a creature`, where]);
+    case 'hist_figure_new_pet': return P([`${subj} acquires ${esc(raw.pets || 'a pet')}`, where]);
+    case 'change_hf_state': return `${subj} becomes ${esc((raw.state || '').toLowerCase().replace(/_/g, ' '))}`;
+    case 'change_hf_job': return `${subj} takes up the post of ${esc((raw.job || '').toLowerCase().replace(/_/g, ' '))}`;
+    case 'change_creature_type': return `${subj} is transformed into ${esc(String(raw.new_type ?? raw.new_race ?? '?').replace(/_/g, ' '))}`;
+    case 'hf_learns_secret': return P([`${subj} learns a secret`,
+      num(raw.knower_of) != null ? '' : null, where]);
+    case 'hf_act_on_building': return P([`${subj} acts upon a structure`, where]);
+    case 'created_building': return P([`${civOf(ev, 'civ') ?? civLink(num(raw.civ)) ?? subj ?? 'a power'} raises a ${esc((raw.structure_type || 'building').replace(/_/g, ' '))}`, where]);
+    case 'replace_building': return P([`a ${esc((raw.structure_type || 'building').replace(/_/g, ' '))} is rebuilt`, where]);
+    case 'entity_action': return P([`${civOf(ev, 'civ') ?? civLink(num(raw.civ)) ?? 'a power'}: ${esc((raw.action || 'acts').replace(/_/g, ' '))}`, where]);
+    case 'sitegovernment': return `${civOf(ev, 'civ') ?? civLink(num(raw.civ)) ?? 'a power'} establishes rule${site ? ` at ${site}` : ''}`;
+    case 'war_peace_accepted': return `peace is accepted${where ? ' ' + where : ''}`;
+    case 'war_peace_rejected': return `peace is rejected${where ? ' ' + where : ''}`;
+    case 'outcast': return P([`${subj} is cast out`, where]);
+    case 'defeated': return P([`${subj} is defeated`, where]);
+    case 'body_abused': return P([`a body is abused`, where]);
+    case 'musical_performance': return P([`a musical performance`, evNameOf(ev, 'entertainment') ? `by ${evNameOf(ev, 'entertainment')}` : null, where]);
+    case 'poetry_recital': return P([`a poetry recital`, where]);
+    case 'dance_performance': return P([`a dance performance`, where]);
+    case 'storytelling': return P([`storytelling`, where]);
+    case 'procession': return P([`a procession`, civOf(ev, 'civ') ? `of ${civOf(ev, 'civ')}` : null, where]);
+    case 'foot_race': return P([`a foot race`, where]);
+    case 'wrestling_competition': return P([`a wrestling match`, where]);
+    case 'throwing_competition': return P([`a throwing competition`, where]);
+    case 'ceremony': return P([`a ceremony`, civOf(ev, 'civ') ? `of ${civOf(ev, 'civ')}` : null, where]);
+    case 'incense_burning': return P([`incense burns`, where]);
+    case 'candles': return P([`candles are lit`, where]);
+    case 'costumes': return P([`costumes are worn`, where]);
+    case 'acrobats': return P([`acrobats perform`, where]);
+    case 'criers_in_front': return P([`criers proclaim`, where]);
+    case 'mead_hall': return P([`a mead hall is built`, where]);
+    case 'market': return P([`a market opens`, where]);
+    case 'temple': return P([`a temple is raised`, where]);
+    case 'tomb': return P([`a tomb is constructed`, where]);
+    case 'keep': return P([`a keep is raised`, where]);
+    case 'bridge': return P([`a bridge is built`, where]);
+    case 'road': return P([`a road is laid`, where]);
+    case 'tunnel': return P([`a tunnel is dug`, where]);
+    case 'dungeon': return P([`a dungeon is carved`, where]);
+    case 'underworld_spire': return P([`an underworld spire rises`, where]);
+    case 'library': return P([`a library is founded`, where]);
+    case 'counting_house': return P([`a counting house opens`, where]);
+    case 'guildhall': return P([`a guildhall opens`, where]);
+    case 'guild': return P([`a guild is chartered`, where]);
+    case 'merchantcompany': return P([`a merchant company is formed`, where]);
+    case 'banners': return P([`banners are raised`, where]);
+    case 'images': return P([`images are crafted`, where]);
+    case 'nomadicgroup': return P([`${civOf(ev, 'civ') ?? civLink(num(raw.civ)) ?? 'a nomadic group'} wanders`, where]);
+    case 'migratinggroup': return P([`a migrating group moves`, where]);
+    case 'performancetroupe': return P([`a performance troupe forms`, where]);
+    case 'militaryunit': return P([`a military unit musters`, where]);
+    case 'histeventcollection': return P([`a chronicle is gathered`, where]);
+    case 'order_of_precedence': return P([`the order of precedence shifts`, where]);
+    case 'create_entity_position': return `${civOf(ev, 'civ') ?? civLink(num(raw.civ)) ?? 'a power'} creates the position of ${esc((raw.position_id ?? '').toString())}`;
+    case 'appointer': return P([`${evNameOf(ev, 'appointer') ?? civOf(ev, 'civ') ?? 'a power'} appoints ${subj}`, where]);
+    default: {
+      const actors = (ev.actors || []).slice(0, 3).map(a => figLink(a.figureId)).join(', ');
+      return P([esc(t), actors ? `(${actors})` : '', where]);
+    }
+  }
+}
+
+function defGen(ev) {
+  const d = (ev.actors || []).find(a => a.role === 'defender general');
+  return d ? `<b>${esc(d.name)}</b>` : null;
+}
+
+function eventTimeline(events, majorTypes = ['hf died', 'created site', 'destroyed site', 'field battle', 'entity created', 'attacked site', 'hf convicted',
+    'hist_figure_died', 'hist_figure_wounded', 'artifact_created', 'add_hf_site_link', 'created_building', 'defeated']) {
+  if (!events.length) return '<p class="muted">No recorded events.</p>';
+  return `<div class="timeline">` + events.map(ev =>
+    `<div class="tl-item ${majorTypes.includes(ev.type) ? 'major' : ''}">
+       <span class="tl-year">${ev.year != null ? 'Y' + ev.year : '#' + ev.id}</span>
+       <span class="tl-desc">${evDesc(ev)}</span>
+       <div class="small muted">${esc(ev.type)}${ev.subtype ? ' · ' + esc(ev.subtype) : ''}${ev.site ? ` · ${esc(ev.site.name)}` : ''}${ev.region ? ` · ${esc(ev.region.name)}` : ''}${ev.actors && ev.actors.length ? ` · ${ev.actors.map(a => esc(a.role) + ' ' + figLink(a.figureId)).join(' · ')}` : ''}</div>
+     </div>`).join('') + `</div>`;
+}
+
+// ---------------------------------------------------------------- colors
+
+const REGION_COLORS = {
+  Ocean: '#1c3a5e', Wetland: '#2a4a3c', Mountains: '#4c4639', Grassland: '#3d5c2e',
+  Forest: '#1f422c', Hills: '#57503a', 'Glacial Mountain': '#3a4a5c', Tundra: '#495a48',
+  Desert: '#6b5b34', 'Rain Forest': '#1d5038', Savanna: '#5b5b2e', Shrubland: '#4a5038',
+  'empty ocean': '#15283e',
+};
+const RACE_COLORS = {
+  DWARF: '#e0a050', HUMAN: '#7ab8e0', ELF: '#7fd08a', GOBLIN: '#e0705f',
+  KOBOLD: '#d6c46a', TROGLODYTE: '#b09a8a',
+};
+const CIV_SITE = new Set(['fortress', 'town', 'hamlet', 'camp', 'fort', 'cave', 'vault', 'labyrinth', 'hillocks', 'tomb']);
+function regionColor(type) { return REGION_COLORS[type] || '#3a3f4a'; }
+function siteColor(s) {
+  if (!CIV_SITE.has(s.type)) return '#c05a4a'; // monster/unknown lairs
+  const race = s.race || '';
+  return RACE_COLORS[race] || '#b8c4d8';
+}
+
+// ---------------------------------------------------------------- views
+
+const routes = [];
+function route(pattern, fn) {
+  const rx = new RegExp('^' + pattern.replace(/:[^/]+/g, '(\\d+)') + '$');
+  routes.push({ rx, fn });
+}
+
+// ---- overview
+route('/overview', async () => {
+  const w = await getJSON('/api/world');
+  const races = w.races.slice(0, 10);
+  const maxRace = races[0]?.count || 1;
+  content.innerHTML = `
+    <h2>World Overview</h2>
+    <div class="sub">${esc(w.meta.source_file)} · imported ${esc(w.meta.imported_at)}</div>
+    <div class="cards">
+      <div class="card"><div class="num">${w.counts.figures}</div><div class="lbl">Historical figures</div></div>
+      <div class="card"><div class="num">${w.living}</div><div class="lbl">Still living</div></div>
+      <div class="card"><div class="num">${w.counts.events}</div><div class="lbl">Events</div></div>
+      <div class="card"><div class="num">${w.counts.sites}</div><div class="lbl">Sites</div></div>
+      <div class="card"><div class="num">${w.counts.entities}</div><div class="lbl">Peoples &amp; groups</div></div>
+      <div class="card"><div class="num">${w.counts.regions}</div><div class="lbl">Regions</div></div>
+      <div class="card"><div class="num">${w.counts.artifacts}</div><div class="lbl">Artifacts</div></div>
+      <div class="card"><div class="num">${w.counts.event_collections}</div><div class="lbl">Stories &amp; wars</div></div>
+    </div>
+    <div class="panel"><h3>Ages</h3>
+      <div class="timeline">${w.eras.map(e => `<div class="tl-item major"><span class="tl-year">Y${e.startYear}</span><span class="tl-desc"><b>${esc(e.name)}</b> begins</span></div>`).join('')}</div>
+      <div class="small muted">Recorded history spans years ${w.yearMin}–${w.yearMax}.</div>
+    </div>
+    <div class="cols2">
+      <div class="panel"><h3>Deadliest beings</h3>
+        <table class="list">${w.topKills.map(k => `<tr class="click" onclick="location.hash='#/figures/${k.id}'"><td>${figLink(k.id)}</td><td class="right">${raceChip('', '')}${esc(k.raceDisplay)}</td><td class="right mono" style="color:var(--danger)">${k.kills} kills</td></tr>`).join('')}</table>
+      </div>
+      <div class="panel"><h3>Peoples of the world</h3>
+        <div class="skills">${races.map(r => `<div class="skill-row"><span>${raceChip(r.race, r.raceDisplay)}</span><div class="skill-bar"><i style="width:${(r.count / maxRace * 100).toFixed(0)}%;background:${RACE_COLORS[r.race] || 'var(--accent2)'}"></i></div><span class="mono muted">${r.count}</span></div>`).join('')}</div>
+      </div>
+    </div>`;
+});
+
+// ---- map
+route('/map', async () => {
+  const m = await getJSON('/api/map');
+  if (m.compact) return drawBiomeMap(m);
+  const regions = await getJSON('/api/regions');
+  const byId = Object.fromEntries(regions.map(r => [r.id, r]));
+  content.innerHTML = `
+    <h2>World Map</h2>
+    <div class="sub">Region tiles are placed by the recorded coordinates of events that happened in them; sites sit at their true map coordinates.</div>
+    <div id="mapwrap">
+      <canvas id="map"></canvas>
+      <div id="maptip"></div>
+    </div>
+    <div id="legend"></div>`;
+  drawMap(m, byId);
+});
+
+// biome palette derived from biome names (index = DFHack biome_type)
+const BIOME_LIST = [
+  'Mountain', 'Glacier', 'Tundra',
+  'Temperate Freshwater Swamp', 'Temperate Saltwater Swamp',
+  'Temperate Freshwater Marsh', 'Temperate Saltwater Marsh',
+  'Tropical Freshwater Swamp', 'Tropical Saltwater Swamp', 'Mangrove Swamp',
+  'Tropical Freshwater Marsh', 'Tropical Saltwater Marsh',
+  'Taiga', 'Temperate Coniferous Forest', 'Temperate Broadleaf Forest',
+  'Tropical Coniferous Forest', 'Tropical Dry Broadleaf Forest',
+  'Tropical Moist Broadleaf Forest',
+  'Temperate Grassland', 'Temperate Savanna', 'Temperate Shrubland',
+  'Tropical Grassland', 'Tropical Savanna', 'Tropical Shrubland',
+  'Badlands', 'Rocky Wasteland', 'Sand Desert',
+  'Tropical Ocean', 'Temperate Ocean', 'Arctic Ocean',
+  'Temperate Freshwater Pool', 'Temperate Brackish Pool', 'Temperate Saltwater Pool',
+  'Tropical Freshwater Pool', 'Tropical Brackish Pool', 'Tropical Saltwater Pool',
+  'Temperate Freshwater Lake', 'Temperate Brackish Lake', 'Temperate Saltwater Lake',
+  'Tropical Freshwater Lake', 'Tropical Brackish Lake', 'Tropical Saltwater Lake',
+  'Temperate Freshwater River', 'Temperate Brackish River', 'Temperate Saltwater River',
+  'Tropical Freshwater River', 'Tropical Brackish River', 'Tropical Saltwater River',
+  'Underground Water', 'Underground Chasm', 'Magma Sea',
+];
+const BIOME_NAMES = BIOME_LIST;
+function biomeColor(b) {
+  const n = BIOME_NAMES[b] || '';
+  if (/^Mountain$/.test(n)) return '#5a6b7a';
+  if (/Glacier/.test(n)) return '#dfe9ef';
+  if (/Tundra/.test(n)) return '#9fbcc2';
+  if (/Swamp/.test(n)) return /Tropical/.test(n) ? '#4c7048' : '#5a7a50';
+  if (/Marsh/.test(n)) return /Tropical/.test(n) ? '#6d8f5e' : '#7a9370';
+  if (/Taiga/.test(n)) return '#3f6b52';
+  if (/Conifer/.test(n)) return /Tropical/.test(n) ? '#2f7a4a' : '#2f6b45';
+  if (/Dry Broadleaf/.test(n)) return '#7a8a45';
+  if (/Moist Broadleaf/.test(n)) return '#1f7a3f';
+  if (/Broadleaf/.test(n)) return '#4a8a4f';
+  if (/Grassland/.test(n)) return /Tropical/.test(n) ? '#7ab858' : '#8fae5a';
+  if (/Savanna/.test(n)) return /Tropical/.test(n) ? '#95b05a' : '#a8a860';
+  if (/Shrubland/.test(n)) return /Tropical/.test(n) ? '#8aa05e' : '#9a9a6a';
+  if (/Badlands/.test(n)) return '#a05a3a';
+  if (/Rocky/.test(n)) return '#8a8a8a';
+  if (/Sand/.test(n)) return '#d9c07a';
+  if (/Ocean/.test(n)) return /Arctic/.test(n) ? '#7fa8c8' : /Tropical/.test(n) ? '#1f6f95' : '#2a5f7f';
+  if (/Pool/.test(n)) return /Tropical/.test(n) ? '#4fb8c8' : '#6fa8b8';
+  if (/Lake/.test(n)) return /Tropical/.test(n) ? '#2fa8c0' : '#3f8fa8';
+  if (/River/.test(n)) return /Tropical/.test(n) ? '#42c0d8' : '#5ab0c8';
+  if (/Magma/.test(n)) return '#c85a1a';
+  if (/Chasm/.test(n)) return '#0a0f18';
+  if (/Underground/.test(n)) return '#1a2a3a';
+  return '#3a3f4a';
+}
+const ELEV_STOPS = [[0, [42, 74, 58]], [30, [90, 107, 74]], [55, [138, 122, 90]], [75, [154, 144, 136]], [100, [232, 238, 242]]];
+function elevColor(e) {
+  e = Math.max(0, Math.min(100, e));
+  for (let i = 1; i < ELEV_STOPS.length; i++) {
+    const [p1, c1] = ELEV_STOPS[i - 1], [p2, c2] = ELEV_STOPS[i];
+    if (e <= p2) {
+      const t = (e - p1) / (p2 - p1);
+      return `rgb(${c1.map((c, j) => Math.round(c + (c2[j] - c) * t)).join(',')})`;
+    }
+  }
+  return '#e8eef2';
+}
+const isWater = b => /Ocean|Sea|Lake|Pool|River|Magma/.test(BIOME_NAMES[b] || '');
+
+function drawBiomeMap(m) {
+  const { w, h } = m.size;
+  const regionById = Object.fromEntries(m.regions.map(r => [r.id, r]));
+  const grid = new Int32Array(w * h).fill(-1);
+  const regionGrid = new Int32Array(w * h).fill(-1);
+  const elevGrid = new Int16Array(w * h), evilGrid = new Int16Array(w * h), savageGrid = new Int16Array(w * h);
+  for (const [x, y, b, elev, evil, savage, rid, peak, volc] of m.worldTiles) {
+    const i = y * w + x;
+    grid[i] = b; elevGrid[i] = elev; evilGrid[i] = evil; savageGrid[i] = savage; regionGrid[i] = rid;
+  }
+  const peakAt = new Map(), constrAt = new Map(), riverAt = new Map();
+  for (const p of m.peaks) peakAt.set(`${p.x},${p.y}`, p);
+  for (const c of m.constructions) {
+    const k = `${c.x},${c.y}`;
+    if (!constrAt.has(k)) constrAt.set(k, []);
+    constrAt.get(k).push(c);
+  }
+  for (const r of m.rivers) for (const [x, y] of r.pts) if (!riverAt.has(`${x},${y}`)) riverAt.set(`${x},${y}`, r);
+
+  let mode = 'biome', showRegions = false;
+  content.innerHTML = `
+    <h2>World Map</h2>
+    <div class="sub">Biome terrain from the DFHack map export — ${w}×${h} tiles, rivers, peaks and world constructions. Click a tile for its region.</div>
+    <div class="toolbar" id="mapmodes">
+      <button data-mode="biome" class="primary">Biomes</button>
+      <button data-mode="elev">Elevation</button>
+      <button data-mode="evil">Evilness</button>
+      <button data-mode="savage">Savagery</button>
+      <button id="toggleRegions">▦ Regions</button>
+    </div>
+    <div id="mapwrap">
+      <canvas id="map"></canvas>
+      <div id="maptip"></div>
+    </div>
+    <div id="legend"></div>`;
+
+  const canvas = $('#map'), tip = $('#maptip');
+  const dpr = window.devicePixelRatio || 1;
+  const size = canvas.clientWidth || 800;
+  canvas.width = size * dpr; canvas.height = size * dpr;
+  const ctx = canvas.getContext('2d');
+  const off = document.createElement('canvas');
+  off.width = w; off.height = h;
+  const octx = off.getContext('2d');
+  const tile = size / w;
+
+  function paint() {
+    octx.clearRect(0, 0, w, h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x, b = grid[i];
+      if (mode === 'biome') octx.fillStyle = biomeColor(b);
+      else if (mode === 'elev') octx.fillStyle = isWater(b) ? '#24506e' : elevColor(elevGrid[i]);
+      else if (mode === 'evil') {
+        octx.fillStyle = biomeColor(b); octx.fillRect(x, y, 1, 1);
+        const e = evilGrid[i];
+        octx.fillStyle = e > 50 ? `rgba(150,20,45,${(e - 50) / 50 * .65})`
+                                 : `rgba(240,215,120,${(50 - e) / 50 * .28})`;
+      } else {
+        octx.fillStyle = biomeColor(b); octx.fillRect(x, y, 1, 1);
+        octx.fillStyle = `rgba(70,40,15,${savageGrid[i] / 100 * .5})`;
+      }
+      octx.fillRect(x, y, 1, 1);
+    }
+    // rivers
+    if (mode !== 'elev') {
+      octx.lineWidth = 0.7;
+      for (const r of m.rivers) {
+        if (r.pts.length < 2) continue;
+        octx.strokeStyle = 'rgba(120,210,240,.85)';
+        octx.beginPath();
+        r.pts.forEach(([x, y], j) => j ? octx.lineTo(x + .5, y + .5) : octx.moveTo(x + .5, y + .5));
+        octx.stroke();
+      }
+    }
+    if (showRegions) {
+      octx.strokeStyle = 'rgba(255,255,255,.5)';
+      octx.lineWidth = 0.6;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = y * w + x, r = regionGrid[i];
+        if (r < 0) continue;
+        if (x + 1 >= w || regionGrid[i + 1] !== r) { octx.beginPath(); octx.moveTo(x + 1, y); octx.lineTo(x + 1, y + 1); octx.stroke(); }
+        if (y + 1 >= h || regionGrid[i + w] !== r) { octx.beginPath(); octx.moveTo(x, y + 1); octx.lineTo(x + 1, y + 1); octx.stroke(); }
+      }
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, size, size);
+    ctx.drawImage(off, 0, 0, w, h, 0, 0, size, size);
+    // markers
+    ctx.textAlign = 'center';
+    for (const p of m.peaks) {
+      const cx = (p.x + .5) * tile, cy = (p.y + .5) * tile;
+      ctx.font = `${Math.max(8, tile * 1.1)}px sans-serif`;
+      ctx.fillStyle = 'rgba(255,255,255,.9)';
+      ctx.fillText('▲', cx, cy + tile * 0.4);
+    }
+    for (const [k, cs] of constrAt) {
+      const [x, y] = k.split(',').map(Number);
+      const cx = (x + .5) * tile, cy = (y + .5) * tile;
+      ctx.fillStyle = '#e0b04f';
+      ctx.strokeStyle = '#6a5020';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      const r = Math.max(2.5, tile * .38);
+      ctx.moveTo(cx, cy - r); ctx.lineTo(cx + r, cy); ctx.lineTo(cx, cy + r); ctx.lineTo(cx - r, cy);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    legend();
+  }
+
+  function legend() {
+    const L = [];
+    if (mode === 'biome') {
+      const counts = new Map();
+      for (const t of m.worldTiles) counts.set(t[2], (counts.get(t[2]) || 0) + 1);
+      const common = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(e => e[0]);
+      for (const b of common) L.push(`<span><span class="sw" style="background:${biomeColor(b)}"></span>${esc(BIOME_NAMES[b] || b)}</span>`);
+    } else if (mode === 'elev') {
+      L.push(`<span><span class="sw" style="background:${elevColor(10)}"></span>lowlands</span>
+              <span><span class="sw" style="background:${elevColor(55)}"></span>hills</span>
+              <span><span class="sw" style="background:${elevColor(90)}"></span>peaks</span>
+              <span><span class="sw" style="background:#24506e"></span>water</span>`);
+    } else if (mode === 'evil') {
+      L.push(`<span><span class="sw" style="background:#7a1430"></span>sinister</span>
+              <span><span class="sw" style="background:#efe0a0"></span>holy</span>
+              <span class="muted">darker red = more evil tiles</span>`);
+    } else {
+      L.push(`<span><span class="sw" style="background:#46280f"></span>savage</span>
+              <span class="muted">darker = more untamed wilderness</span>`);
+    }
+    L.push(`<span style="color:#fff">▲ mountain peak</span>
+            <span style="color:#e0b04f">◆ world construction</span>
+            <span style="color:#78d2f0">— river</span>`);
+    $('#legend').innerHTML = L.join('');
+  }
+
+  paint();
+  $('#mapmodes').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'toggleRegions') {
+      showRegions = !showRegions;
+      b.classList.toggle('primary', showRegions);
+      paint(); return;
+    }
+    if (!b.dataset.mode) return;
+    mode = b.dataset.mode;
+    for (const x of $('#mapmodes').querySelectorAll('[data-mode]')) x.classList.toggle('primary', x === b);
+    paint();
+  });
+
+  function hit(ev) {
+    const rect = canvas.getBoundingClientRect();
+    const x = Math.floor((ev.clientX - rect.left) / tile);
+    const y = Math.floor((ev.clientY - rect.top) / tile);
+    if (x < 0 || y < 0 || x >= w || y >= h) return null;
+    return { x, y, i: y * w + x };
+  }
+  canvas.addEventListener('mousemove', ev => {
+    const hP = hit(ev); if (!hP) return;
+    const { x, y, i } = hP;
+    const lines = [`<b>${esc(BIOME_NAMES[grid[i]] || 'unknown')}</b> · tile ${x},${y}`,
+      `elev ${elevGrid[i]} · evil ${evilGrid[i]} · savage ${savageGrid[i]}`];
+    const p = peakAt.get(`${x},${y}`);
+    if (p) lines.push(`▲ <b>${esc(p.name)}</b> · ${p.height} units high`);
+    const rv = riverAt.get(`${x},${y}`);
+    if (rv && rv.name) lines.push(`river ${esc(rv.name)}`);
+    const cs = constrAt.get(`${x},${y}`);
+    for (const c of (cs || [])) lines.push(`◆ <b>${esc(c.name)}</b> <span class="muted">${esc(c.type)}</span>`);
+    const reg = regionById[regionGrid[i]];
+    if (reg) lines.push(`<span style="color:var(--accent2)">${esc(reg.name)}</span>${reg.evilness ? ` · <span class="chip">${esc(reg.evilness)}</span>` : ''}`);
+    tip.innerHTML = lines.join('<br>');
+    tip.style.display = 'block';
+    const wrap = $('#mapwrap').getBoundingClientRect();
+    tip.style.left = Math.min(ev.clientX - wrap.left + 14, wrap.width - 300) + 'px';
+    tip.style.top = (ev.clientY - wrap.top + 14) + 'px';
+  });
+  canvas.addEventListener('mouseleave', () => tip.style.display = 'none');
+  canvas.addEventListener('click', ev => {
+    const hP = hit(ev); if (!hP) return;
+    const rid = regionGrid[hP.i];
+    if (rid >= 0) location.hash = `#/regions/${rid}`;
+  });
+}
+
+function drawMap(m, regionById) {
+  const canvas = $('#map');
+  const tip = $('#maptip');
+  const maxC = Math.max(15, ...m.sites.map(s => s.x ?? 0), ...m.sites.map(s => s.y ?? 0),
+    ...m.tiles.map(t => t.x), ...m.tiles.map(t => t.y));
+  const N = maxC + 1; // world tile grid
+  const dpr = window.devicePixelRatio || 1;
+  const size = canvas.clientWidth || 800;
+  canvas.width = size * dpr; canvas.height = size * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  const tile = size / N;
+
+  const tiles = new Map();
+  for (const t of m.tiles) tiles.set(`${t.x},${t.y}`, t);
+
+  // base ocean-ish grid
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const t = tiles.get(`${x},${y}`);
+    const reg = t && regionById[t.regionId];
+    ctx.fillStyle = reg ? regionColor(reg.type) : '#101822';
+    ctx.fillRect(x * tile, y * tile, tile - 1, tile - 1);
+    if (!reg) {
+      ctx.fillStyle = 'rgba(132,147,171,.25)';
+      ctx.font = '10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('·', x * tile + tile / 2, y * tile + tile / 2);
+    }
+  }
+
+  // region labels at centroids
+  ctx.textAlign = 'center';
+  for (const r of m.regions) {
+    if (r.cx == null) continue;
+    const cx = (r.cx + 0.5) * tile, cy = (r.cy + 0.5) * tile;
+    ctx.font = '600 11px sans-serif';
+    ctx.fillStyle = 'rgba(0,0,0,.55)';
+    const wpx = ctx.measureText(r.name).width;
+    ctx.fillRect(cx - wpx / 2 - 4, cy - 8, wpx + 8, 15);
+    ctx.fillStyle = '#e6ddc2';
+    ctx.fillText(r.name, cx, cy + 3);
+  }
+
+  // sites
+  for (const s of m.sites) {
+    if (s.x == null) continue;
+    const cx = (s.x + 0.5) * tile, cy = (s.y + 0.5) * tile;
+    const civilized = CIV_SITE.has(s.type);
+    ctx.beginPath();
+    const col = civilized ? '#e0d3b0' : '#e0705f';
+    ctx.fillStyle = col;
+    ctx.strokeStyle = civilized ? '#8a7a50' : '#7a2a1f';
+    if (civilized) {
+      ctx.moveTo(cx, cy - 6); ctx.lineTo(cx + 5, cy + 4); ctx.lineTo(cx - 5, cy + 4); ctx.closePath();
+    } else {
+      ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
+    }
+    ctx.fill(); ctx.lineWidth = 1.2; ctx.stroke();
+  }
+
+  // legend
+  const types = [...new Set(m.regions.map(r => r.type))];
+  $('#legend').innerHTML =
+    types.map(t => `<span><span class="sw" style="background:${regionColor(t)}"></span>${esc(t)}</span>`).join('') +
+    `<span><span class="sw" style="background:#e0d3b0;border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%)"></span>Civilized site</span>
+     <span><span class="sw" style="background:#e0705f;border-radius:50%"></span>Lair</span>
+     <span class="muted">dark tiles: no recorded history</span>`;
+
+  // hover + click
+  function hit(ev) {
+    const rect = canvas.getBoundingClientRect();
+    const x = Math.floor((ev.clientX - rect.left) / tile);
+    const y = Math.floor((ev.clientY - rect.top) / tile);
+    const site = m.sites.find(s => s.x === x && s.y === y);
+    const t = tiles.get(`${x},${y}`);
+    return { x, y, site, tile: t && regionById[t.regionId] };
+  }
+  canvas.addEventListener('mousemove', ev => {
+    const h = hit(ev);
+    const lines = [];
+    if (h.site) lines.push(`<b>${esc(h.site.name)}</b><br>${esc(h.site.type)} · tile ${h.x},${h.y}`);
+    if (h.tile) lines.push(`<span style="color:var(--accent2)">${esc(h.tile.name)}</span> · ${esc(h.tile.type)} · ${h.tile.events ?? 0} events`);
+    if (!lines.length) lines.push(`tile ${h.x},${h.y} · unexplored`);
+    tip.innerHTML = lines.join('<br>');
+    tip.style.display = 'block';
+    const wrap = $('#mapwrap').getBoundingClientRect();
+    tip.style.left = Math.min(ev.clientX - wrap.left + 14, wrap.width - 280) + 'px';
+    tip.style.top = (ev.clientY - wrap.top + 14) + 'px';
+  });
+  canvas.addEventListener('mouseleave', () => tip.style.display = 'none');
+  canvas.addEventListener('click', ev => {
+    const h = hit(ev);
+    if (h.site) location.hash = `#/sites/${h.site.id}`;
+    else if (h.tile) location.hash = `#/regions/${h.tile.id}`;
+  });
+}
+
+// ---- figures list
+route('/figures', async (params, url) => {
+  const race = url.searchParams.get('race') || '';
+  const q = url.searchParams.get('q') || '';
+  const alive = url.searchParams.get('alive') || '';
+  const d = await getJSON(`/api/figures?civilized=1&race=${encodeURIComponent(race)}&q=${encodeURIComponent(q)}&alive=${alive}&limit=300`);
+  const races = (await getJSON('/api/world')).races.filter(r => ['DWARF', 'HUMAN', 'ELF', 'GOBLIN'].includes(r.race));
+  content.innerHTML = `
+    <h2>Historical Figures</h2>
+    <div class="sub">Every being the legends remember by name.</div>
+    <div class="toolbar">
+      <input id="fq" placeholder="Filter by name…" value="${esc(q)}">
+      <select id="frace"><option value="">All peoples</option>${races.map(r => `<option ${r.race === race ? 'selected' : ''} value="${r.race}">${esc(r.raceDisplay)} (${r.count})</option>`).join('')}</select>
+      <select id="falive"><option value="">Living &amp; dead</option><option value="1" ${alive ? 'selected' : ''}>Living only</option></select>
+      <span class="count">${d.total} figures</span>
+    </div>
+    ${figTable(d.figures)}`;
+  const reload = () => {
+    const p = new URLSearchParams({ civilized: '1', race: $('#frace').value, q: $('#fq').value, alive: $('#falive').value });
+    location.hash = `#/figures?${p}`;
+  };
+  $('#fq').addEventListener('keydown', e => { if (e.key === 'Enter') reload(); });
+  $('#frace').addEventListener('change', reload);
+  $('#falive').addEventListener('change', reload);
+});
+
+function figTable(rows) {
+  if (!rows.length) return '<p class="muted">Nothing found.</p>';
+  return `<table class="list"><thead><tr><th>Name</th><th>People</th><th>Role</th><th>Born</th><th>Died</th></tr></thead><tbody>
+    ${rows.map(f => `<tr class="click" onclick="location.hash='#/figures/${f.id}'">
+      <td>${f.sex === 'F' ? '♀' : f.sex === 'M' ? '♂' : '∗'} <b>${esc(f.name)}</b></td>
+      <td>${raceChip(f.race, f.raceDisplay)}</td>
+      <td class="muted">${esc(f.associatedType || '')}</td>
+      <td class="mono">${yearStr(f.birthYear)}</td>
+      <td class="mono">${f.deathYear == null ? '<span style="color:var(--success)">alive</span>' : f.deathYear}</td>
+    </tr>`).join('')}</tbody></table>`;
+}
+
+// ---- figure detail
+route('/figures/:id', async ([id]) => {
+  const d = await getJSON(`/api/figures/${id}`);
+  const f = d.figure;
+  const fam = d.family.filter(l => !['enemy'].includes(l.linkType));
+  const enemies = d.family.filter(l => l.linkType === 'enemy');
+  const kids = d.children.length ? d.children : fam.filter(l => l.linkType === 'child');
+  const parents = fam.filter(l => ['mother', 'father'].includes(l.linkType));
+  const partners = fam.filter(l => /spouse|lover/.test(l.linkType));
+  const bonds = fam.filter(l => /master|apprentice|deity|prisoner|captor|companion|pet|familiar|childhood|war_buddy|friend/.test(l.linkType));
+  const skills = d.skills.slice(0, 15);
+  const maxIp = skills[0]?.totalIp || 1;
+  const noFamily = !parents.length && !partners.length && !kids.length;
+
+  content.innerHTML = `
+    <a class="back" href="#/figures">← Figures</a>
+    <div class="figure-head">
+      <h2>${f.sex === 'F' ? '♀' : f.sex === 'M' ? '♂' : '∗'} ${esc(f.name)}</h2>
+      ${raceChip(f.race, f.raceDisplay)}
+      ${f.associatedType ? `<span class="chip">${esc(f.associatedType.toLowerCase())}</span>` : ''}
+      ${lifeChip(f)}
+      ${noFamily ? '' : `<button class="primary" onclick="location.hash='#/figures/${f.id}/tree'">⌬ View family tree</button>`}
+    </div>
+    <div class="sub dates">${esc(f.raceDisplay)} · born Y${yearStr(f.birthYear)}${f.deathYear != null ? ` · died Y${f.deathYear}${f.birthYear != null ? ` (age ${f.deathYear - f.birthYear})` : ''}` : ' · still living'}</div>
+
+    <div class="cols2">
+      <div>
+        ${parents.length || partners.length || kids.length ? `<div class="panel"><h3>Family</h3>
+          <dl class="kv">
+            ${parents.map(p => `<dt>${esc(p.linkType)}</dt><dd><a href="#/figures/${p.figureId}">${esc(p.figure)}</a> ${lifeChip(p)}</dd>`).join('')}
+            ${partners.map(p => `<dt>${esc(p.linkType)}</dt><dd><a href="#/figures/${p.figureId}">${esc(p.figure)}</a> ${lifeChip(p)}</dd>`).join('')}
+            ${kids.map(k => `<dt>${k.sex === 'F' ? 'daughter' : k.sex === 'M' ? 'son' : 'child'}</dt><dd><a href="#/figures/${k.figureId}">${esc(k.figure)}</a> ${lifeChip(k)}</dd>`).join('')}
+          </dl></div>` : `<div class="panel"><h3>Family</h3><p class="muted">No parentage recorded for this figure${(d.relations || []).length ? ' — see bonds below.' : '.'}</p></div>`}
+
+        ${(d.identities || []).length ? `<div class="panel"><h3>Identities</h3>${d.identities.map(i => `<div class="small" style="padding:2px 0"><b>${esc(i.name)}</b>${i.entityId >= 0 ? ` · ${civLink(i.entityId)}` : ''}${i.birthYear > 0 ? ` · b.${i.birthYear}` : ''}</div>`).join('')}</div>` : ''}
+
+        ${(d.relations || []).length ? `<div class="panel"><h3>Bonds &amp; relationships (${d.relations.length})</h3>
+          ${d.relations.slice(0, 40).map(r => {
+            const other = r.sourceId === f.id ? r.targetId : r.sourceId;
+            const otherName = r.sourceId === f.id ? r.targetName : r.sourceName;
+            return `<div class="small" style="padding:2px 0"><span class="chip">${esc(String(r.relationship).replace(/_/g, ' '))}</span> <a href="#/figures/${other}">${esc(otherName || figName(other))}</a>${r.year ? ` <span class="mono muted">Y${r.year}</span>` : ''}</div>`;
+          }).join('')}
+          ${d.relations.length > 40 ? `<div class="muted small">…and ${d.relations.length - 40} more</div>` : ''}</div>` : ''}
+
+        ${bonds.length ? `<div class="panel"><h3>Links</h3>${bonds.map(b => `<div class="small" style="padding:2px 0"><span class="chip">${esc(b.linkType)}</span> <a href="#/figures/${b.figureId}">${esc(b.figure)}</a></div>`).join('')}</div>` : ''}
+
+        ${(d.offices || []).length ? `<div class="panel"><h3>Offices held</h3>${d.offices.map(o => `<div class="small" style="padding:3px 0"><b>${esc(o.title || 'position')}</b> of ${civLink(o.entityId)}</div>`).join('')}</div>` : ''}
+        ${d.positions.length ? `<div class="panel"><h3>Positions</h3>${d.positions.map(p => `<div class="small" style="padding:3px 0">${civLink(p.entityId)} · position #${p.positionId} · Y${p.startYear}${p.endYear ? `–${p.endYear}` : ''}${p.former ? ' <span class="chip">former</span>' : ''}</div>`).join('')}</div>` : ''}
+        ${d.civs.length ? `<div class="panel"><h3>Peoples &amp; allegiances</h3>${d.civs.map(c => `<div class="small" style="padding:3px 0">${civLink(c.entityId)} <span class="chip">${esc(c.linkType)}</span></div>`).join('')}</div>` : ''}
+        ${d.sites.length ? `<div class="panel"><h3>Sites</h3>${d.sites.map(s => `<div class="small" style="padding:3px 0">${siteLink(s.siteId)} <span class="chip">${esc(s.linkType)}</span></div>`).join('')}</div>` : ''}
+        ${d.made.length ? `<div class="panel"><h3>Crafted artifacts</h3>${d.made.map(a => `<div class="small"><a href="#/artifacts/${a.id}">${esc(a.name)}</a></div>`).join('')}</div>` : ''}
+        ${d.works.length ? `<div class="panel"><h3>Works</h3>${d.works.map(w => `<div class="small"><a href="#/library">${esc(w.title)}</a> <span class="chip">${esc(w.form)}</span></div>`).join('')}</div>` : ''}
+        ${enemies.length ? `<div class="panel"><h3>Sworn enemies</h3>${enemies.map(e => `<div class="small" style="padding:2px 0"><a href="#/figures/${e.figureId}">${esc(e.figure)}</a></div>`).join('')}</div>` : ''}
+      </div>
+
+      <div>
+        ${skills.length ? `<div class="panel"><h3>Skills</h3><div class="skills">${skills.map(s => `
+          <div class="skill-row"><span>${esc(String(s.skill).toLowerCase())}</span>
+          <div class="skill-bar"><i style="width:${Math.max(4, s.totalIp / maxIp * 100)}%"></i></div>
+          <span class="mono muted">${s.totalIp}</span></div>`).join('')}</div></div>` : ''}
+        ${d.kills.length ? `<div class="panel"><h3>Kills (${d.kills.length})</h3>${d.kills.slice(0, 12).map(k => `<div class="small" style="padding:2px 0">${k.year != null ? 'Y' + k.year : '#' + k.id} — ${figLink(k.victimId)}${k.cause ? ` <span class="muted">(${esc(String(k.cause).toLowerCase().replace(/_/g, ' '))})</span>` : ''}</div>`).join('')}${d.kills.length > 12 ? `<div class="muted small">…and ${d.kills.length - 12} more</div>` : ''}</div>` : ''}
+        ${(d.wounds || []).length ? `<div class="panel"><h3>Wounds inflicted (${d.wounds.length})</h3>${d.wounds.slice(0, 12).map(k => `<div class="small" style="padding:2px 0">${k.year != null ? 'Y' + k.year : '#' + k.id} — wounded ${figLink(k.targetId)}${k.injury ? ` <span class="muted">(${esc(String(k.injury).replace(/_/g, ' '))})</span>` : ''}</div>`).join('')}</div>` : ''}
+        <div class="panel"><h3>Lifeline (${d.lifeline.length} events)</h3>${eventTimeline(d.lifeline)}</div>
+      </div>
+    </div>`;
+});
+
+// ---- family tree
+route('/figures/:id/tree', async ([id]) => {
+  const t = await getJSON(`/api/figures/${id}/tree`);
+  content.innerHTML = `
+    <a class="back" href="#/figures/${id}">← ${esc(figName(id))}</a>
+    <h2>Family tree of ${esc(figName(id))}</h2>
+    <div class="sub">Solid lines: parent → child. Dashed red: marriage/partnership. Click any node to re-root the tree.</div>
+    <div id="treewrap"></div>`;
+  drawTree(t);
+});
+
+function drawTree(t) {
+  const nodes = new Map(t.nodes.map(n => [n.id, n]));
+  const parentOf = new Map(), childrenOf = new Map(), spouseOf = new Map();
+  for (const e of t.edges) {
+    if (!childrenOf.has(e.from)) childrenOf.set(e.from, new Set());
+    childrenOf.get(e.from).add(e.to);
+    if (!parentOf.has(e.to)) parentOf.set(e.to, new Set());
+    parentOf.get(e.to).add(e.from);
+  }
+  for (const s of t.spouseEdges) {
+    if (!spouseOf.has(s.a)) spouseOf.set(s.a, new Set());
+    if (!spouseOf.has(s.b)) spouseOf.set(s.b, new Set());
+    spouseOf.get(s.a).add(s.b); spouseOf.get(s.b).add(s.a);
+  }
+
+  // generation levels: BFS from focus over parent/child edges; spouses share level
+  const level = new Map([[t.focus, 0]]);
+  let frontier = [t.focus];
+  while (frontier.length) {
+    const next = [];
+    for (const id of frontier) {
+      const L = level.get(id);
+      for (const p of parentOf.get(id) || []) if (!level.has(p)) { level.set(p, L - 1); next.push(p); }
+      for (const c of childrenOf.get(id) || []) if (!level.has(c)) { level.set(c, L + 1); next.push(c); }
+      for (const sp of spouseOf.get(id) || []) if (!level.has(sp)) { level.set(sp, L); next.push(sp); }
+    }
+    frontier = next;
+  }
+  for (const n of nodes.keys()) if (!level.has(n)) level.set(n, 0);
+
+  // order within levels: group by connected nodes at previous level, then birth year
+  const levels = [...new Set([...level.values()])].sort((a, b) => a - b);
+  const orderByLevel = new Map();
+  // anchor focus level
+  const focusLv = 0;
+  const order = new Map([[t.focus, 0]]);
+  // upward levels: order parents adjacent
+  for (let L = focusLv - 1; L >= Math.min(...levels); L--) {
+    const inLv = [...nodes.keys()].filter(id => level.get(id) === L)
+      .sort((a, b) => {
+        const ka = [...(childrenOf.get(a) || [])].map(c => order.get(c) ?? 999);
+        const kb = [...(childrenOf.get(b) || [])].map(c => order.get(c) ?? 999);
+        const va = ka.length ? Math.min(...ka) : 999, vb = kb.length ? Math.min(...kb) : 999;
+        if (va !== vb) return va - vb;
+        return (nodes.get(a).birthYear ?? 0) - (nodes.get(b).birthYear ?? 0);
+      });
+    inLv.forEach((id, i) => order.set(id, i));
+  }
+  // downward levels
+  for (let L = focusLv + 1; L <= Math.max(...levels); L++) {
+    const inLv = [...nodes.keys()].filter(id => level.get(id) === L)
+      .sort((a, b) => {
+        const pa = [...(parentOf.get(a) || [])].map(p => order.get(p) ?? 999);
+        const pb = [...(parentOf.get(b) || [])].map(p => order.get(p) ?? 999);
+        const va = pa.length ? Math.min(...pa) : 999, vb = pb.length ? Math.min(...pb) : 999;
+        if (va !== vb) return va - vb;
+        return (nodes.get(a).birthYear ?? 0) - (nodes.get(b).birthYear ?? 0);
+      });
+    inLv.forEach((id, i) => order.set(id, i));
+  }
+
+  const W = 160, H = 46, GX = 18, GY = 78;
+  const pos = new Map();
+  for (const id of nodes.keys()) {
+    const L = level.get(id);
+    const inLv = [...nodes.keys()].filter(n2 => level.get(n2) === L).sort((a, b) => order.get(a) - order.get(b));
+    const i = inLv.indexOf(id);
+    pos.set(id, { x: i * (W + GX), y: L * (H + GY) });
+  }
+  const xs = [...pos.values()].map(p => p.x);
+  const minX = Math.min(...xs), maxX = Math.max(...xs);
+  const svgW = maxX - minX + W + 40, svgH = (Math.max(...level.values()) - Math.min(...level.values())) * (H + GY) + H + 40;
+
+  const el = id => {
+    const p = pos.get(id);
+    return { x: p.x - minX + 20, y: p.y + 20 };
+  };
+  const sexCls = n => n.sex === 'F' ? 'f' : 'm';
+  const nodeSvg = [...nodes.values()].map(n => {
+    const { x, y } = el(n.id);
+    const focus = n.id === t.focus;
+    const fill = focus ? '#2a2412' : (n.civilized ? '#182230' : '#241820');
+    const stroke = focus ? 'var(--accent)' : (RACE_COLORS[n.race] || 'var(--border)');
+    const life = n.deathYear == null ? '' : `†${n.deathYear}`;
+    return `<g class="tnode ${sexCls(n)} ${focus ? 'focus' : ''}" onclick="location.hash='#/figures/${n.id}/tree'">
+      <rect x="${x}" y="${y}" width="${W}" height="${H}" fill="${fill}" stroke="${stroke}"></rect>
+      <text class="name" x="${x + 10}" y="${y + 19}">${esc(n.name.length > 22 ? n.name.slice(0, 21) + '…' : n.name)}</text>
+      <text class="meta" x="${x + 10}" y="${y + 34}">${n.sex === 'F' ? '♀' : '♂'} b.${n.birthYear ?? '?'}${life ? ' ' + life : ''} ${n.civilized ? '' : '· wild'}</text>
+    </g>`;
+  }).join('');
+
+  const edgeSvg = t.edges.map(e => {
+    if (!pos.has(e.from) || !pos.has(e.to)) return '';
+    const a = el(e.from), b = el(e.to);
+    const mx = (a.x + b.x) / 2;
+    return `<path class="tedge child" d="M ${a.x + W / 2} ${a.y + H} C ${a.x + W / 2} ${a.y + H + GY / 2}, ${b.x + W / 2} ${b.y - GY / 2}, ${b.x + W / 2} ${b.y}"></path>`;
+  }).join('');
+  const spouseSvg = t.spouseEdges.map(s => {
+    if (!pos.has(s.a) || !pos.has(s.b)) return '';
+    const a = el(s.a), b = el(s.b);
+    if (a.y !== b.y) return `<path class="tedge spouse" d="M ${a.x + W / 2} ${a.y + H / 2} L ${b.x + W / 2} ${b.y + H / 2}"></path>`;
+    const lft = a.x < b.x ? a : b, rgt = a.x < b.x ? b : a;
+    return `<line class="tedge spouse" x1="${lft.x + W}" y1="${lft.y + H / 2}" x2="${rgt.x}" y2="${rgt.y + H / 2}"></line>`;
+  }).join('');
+
+  $('#treewrap').innerHTML = `<svg id="tree" width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}">${edgeSvg}${spouseSvg}${nodeSvg}</svg>`;
+}
+
+// ---- civilizations
+route('/civs', async () => {
+  const civs = await getJSON('/api/entities');
+  content.innerHTML = `
+    <h2>Civilizations &amp; Peoples</h2>
+    <div class="sub">Named groups — from great civic powers to kobold bands and necromancer realms.</div>
+    <table class="list"><thead><tr><th>Name</th><th>People</th><th>Known members</th><th>Conflicts</th></tr></thead><tbody>
+    ${civs.map(c => `<tr class="click" onclick="location.hash='#/civs/${c.id}'">
+      <td><b>${esc(c.name || `unnamed group #${c.id}`)}</b></td>
+      <td>${c.race ? raceChip(c.race, c.raceDisplay) : '<span class="muted">unknown</span>'}</td>
+      <td class="mono">${c.population || 0}</td>
+      <td class="mono">${c.involvements || 0}</td></tr>`).join('')}</tbody></table>`;
+});
+
+route('/civs/:id', async ([id]) => {
+  const d = await getJSON(`/api/entities/${id}`);
+  const e = d.entity;
+  const popTotal = e.population || 0;
+  const popBreak = (d.popBreak || []).filter(p => p.population != null).sort((a, b) => b.population - a.population).slice(0, 10);
+  content.innerHTML = `
+    <a class="back" href="#/civs">← Civilizations</a>
+    <div class="figure-head"><h2>${esc(e.name || civName(e.id))}</h2>${e.race ? raceChip(e.race, e.raceDisplay) : ''}<span class="chip">${d.members.length} known members</span>${popTotal ? `<span class="chip mono">pop ${popTotal}</span>` : ''}${e.type ? `<span class="chip">${esc(e.type)}</span>` : ''}</div>
+    <div class="sub">Allegiances, leaders, sites and the events that shaped this people.</div>
+    <div class="cols2"><div>
+      ${d.holders && d.holders.length ? `<div class="panel"><h3>Positions of power</h3><table class="list"><thead><tr><th>Office</th><th>Holder</th></tr></thead><tbody>
+        ${d.holders.map(l => `<tr class="click" onclick="location.hash='#/figures/${l.figureId}'"><td><b>${esc(l.title || 'position #' + l.positionId)}</b></td><td>${esc(l.figure || figName(l.figureId))}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      ${!d.holders?.length && d.leaders.length ? `<div class="panel"><h3>Positions of power</h3><table class="list"><thead><tr><th>Holder</th><th>Office</th><th>From</th></tr></thead><tbody>
+        ${d.leaders.map(l => `<tr class="click" onclick="location.hash='#/figures/${l.figureId}'"><td>${esc(l.name)}</td><td class="muted">position #${l.positionId}</td><td class="mono">Y${l.startYear}${l.endYear ? `–${l.endYear}` : ''}${l.former ? ' <span class="chip">former</span>' : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      ${d.worship && d.worship.length ? `<div class="panel"><h3>Worshipped powers</h3>${d.worship.map(g => `<div class="small" style="padding:2px 0">${figLink(g.figureId)} <span class="chip">deity</span></div>`).join('')}</div>` : ''}
+      ${!d.worship?.length && d.deities.length ? `<div class="panel"><h3>Worshipped powers</h3>${d.deities.map(g => `<div class="small" style="padding:2px 0">${figLink(g.figureId)} <span class="chip">deity</span></div>`).join('')}</div>` : ''}
+      ${d.parent ? `<div class="panel"><h3>Parent civilization</h3>${civLink(d.parent.id)}</div>` : ''}
+      ${d.children && d.children.length ? `<div class="panel"><h3>Daughter settlements (${d.children.length})</h3>${d.children.map(c => `<div class="small" style="padding:2px 0">${civLink(c.id)} ${c.raceDisplay ? raceChip('', c.raceDisplay) : ''}${c.population ? `<span class="mono muted"> pop ${c.population}</span>` : ''}</div>`).join('')}</div>` : ''}
+      ${d.occasions && d.occasions.length ? `<div class="panel"><h3>Occasions</h3>${d.occasions.map(o => `<div class="small" style="padding:2px 0"><b>${esc(o.name || 'occasion')}</b>${o.events ? ` <span class="muted">· ${JSON.parse(o.events).length} events</span>` : ''}</div>`).join('')}</div>` : ''}
+      ${popBreak.length ? `<div class="panel"><h3>Population</h3><div class="skills">${popBreak.map(p => `<div class="skill-row"><span>${esc(p.race)}</span><div class="skill-bar"><i style="width:${Math.max(3, p.population / popBreak[0].population * 100)}%"></i></div><span class="mono muted">${p.population}</span></div>`).join('')}</div></div>` : ''}
+      ${d.sites.length ? `<div class="panel"><h3>Sites</h3>${d.sites.map(s => `<div class="small" style="padding:2px 0">${siteLink(s.id)} <span class="chip">${esc(s.type)}</span></div>`).join('')}</div>` : ''}
+      ${d.wars.length ? `<div class="panel"><h3>Conflicts</h3>${d.wars.map(w => `<div class="small" style="padding:3px 0"><a href="#/wars/${w.id}">${esc(w.name || w.type)}</a> <span class="chip">${esc(w.type)}</span> <span class="mono muted">Y${w.startYear}–${w.endYear}</span>${w.parties ? `<div class="muted">${esc(w.parties)}</div>` : ''}</div>`).join('')}</div>` : ''}
+    </div><div>
+      <div class="panel"><h3>Members</h3>${figTable(d.members)}</div>
+    </div></div>
+    <div class="panel"><h3>History (${d.events.length} events)</h3>${eventTimeline(d.events.slice(0, 120))}</div>`;
+});
+
+// ---- regions
+route('/regions', async () => {
+  const rs = await getJSON('/api/regions');
+  content.innerHTML = `
+    <h2>Regions</h2>
+    <div class="sub">The lands of the world, ordered by how loudly history happened in them.</div>
+    <table class="list"><thead><tr><th>Region</th><th>Type</th><th>Events</th><th>Sites</th></tr></thead><tbody>
+    ${rs.map(r => `<tr class="click" onclick="location.hash='#/regions/${r.id}'">
+      <td><span class="sw" style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${regionColor(r.type)};margin-right:8px"></span><b>${esc(r.name)}</b></td>
+      <td class="muted">${esc(r.type)}</td><td class="mono">${r.events}</td><td class="mono">${r.sites}</td></tr>`).join('')}</tbody></table>`;
+});
+
+route('/regions/:id', async ([id]) => {
+  const d = await getJSON(`/api/regions/${id}`);
+  const bio = d.biome || [];
+  const maxBio = bio[0]?.n || 1;
+  content.innerHTML = `
+    <a class="back" href="#/regions">← Regions</a>
+    <div class="figure-head"><h2>${esc(d.region.name)}</h2>${d.region.type ? `<span class="chip">${esc(d.region.type)}</span>` : ''}${d.region.evilness ? `<span class="chip ${d.region.evilness === 'evil' ? 'evil' : d.region.evilness === 'good' ? 'good' : ''}">${esc(d.region.evilness)}</span>` : ''}<span class="chip">${d.events.length} events</span>${d.tiles ? `<span class="chip mono">${d.tiles} tiles</span>` : ''}</div>
+    <div class="sub">${d.stats ? `Event centroid: tile ${d.stats.cx.toFixed(1)}, ${d.stats.cy.toFixed(1)}.` : 'Biome region — terrain and features from the world map.'}</div>
+    <div class="cols2"><div>
+      ${bio.length ? `<div class="panel"><h3>Terrain</h3><div class="skills">${bio.map(b => `<div class="skill-row"><span>${esc(BIOME_NAMES[b.biome] || 'biome ' + b.biome)}</span><div class="skill-bar"><i style="width:${Math.max(4, b.n / maxBio * 100)}%;background:${biomeColor(b.biome)}"></i></div><span class="mono muted">${b.n}</span></div>`).join('')}</div>
+        ${d.elev && d.elev.mn != null ? `<div class="small muted" style="margin-top:6px">elevation ${d.elev.mn}–${d.elev.mx} (avg ${d.elev.av.toFixed(0)}) · evil ${d.elev.evil?.toFixed(0) ?? '—'} · savage ${d.elev.savage?.toFixed(0) ?? '—'}</div>` : ''}</div>` : ''}
+      ${d.peaks && d.peaks.length ? `<div class="panel"><h3>Peaks</h3>${d.peaks.map(p => `<div class="small" style="padding:2px 0">▲ <b>${esc(p.name)}</b> <span class="mono muted">${p.height}</span></div>`).join('')}</div>` : ''}
+      ${d.constructions && d.constructions.length ? `<div class="panel"><h3>World constructions</h3>${d.constructions.map(c => `<div class="small" style="padding:2px 0">◆ <b>${esc(c.name)}</b> <span class="chip">${esc(c.type)}</span></div>`).join('')}</div>` : ''}
+      ${d.sites.length ? `<div class="panel"><h3>Sites</h3>${d.sites.map(s => `<div class="small" style="padding:2px 0">${siteLink(s.id)} <span class="chip">${esc(s.type)}</span></div>`).join('')}</div>` : ''}
+      ${d.collections.length ? `<div class="panel"><h3>Stories &amp; conflicts</h3>${d.collections.map(c => `<div class="small" style="padding:2px 0"><a href="#/wars/${c.id}">${esc(c.name || c.type)}</a> <span class="chip">${esc(c.type)}</span> <span class="mono muted">Y${c.startYear}</span></div>`).join('')}</div>` : ''}
+      ${d.figures.length ? `<div class="panel"><h3>Figures who walked here</h3>${d.figures.slice(0, 40).map(g => `<span class="chip"><a href="#/figures/${g.figure_id}">${esc(g.name)}</a></span>`).join(' ')}</div>` : ''}
+    </div><div>
+      ${d.events.length ? `<div class="panel"><h3>Timeline</h3>${eventTimeline(d.events.slice(0, 100))}</div>` : '<div class="panel"><h3>Timeline</h3><p class="muted">No events recorded for this region.</p></div>'}
+    </div></div>`;
+});
+
+// ---- sites
+route('/sites', async () => {
+  const ss = await getJSON('/api/sites');
+  content.innerHTML = `
+    <h2>Sites</h2>
+    <div class="sub">Fortresses, towns, caves and lairs — with owners and peoples where recorded.</div>
+    <table class="list"><thead><tr><th>Site</th><th>Type</th><th>Owner</th><th>People</th><th>Tile</th><th>Events</th></tr></thead><tbody>
+    ${ss.map(s => `<tr class="click" onclick="location.hash='#/sites/${s.id}'">
+      <td><b>${esc(s.name)}</b>${s.subname ? `<div class="small muted">${esc(s.subname)}</div>` : ''}</td>
+      <td class="muted">${esc(s.type)}</td>
+      <td>${esc(s.ownerName || '—')}</td>
+      <td class="muted">${esc(s.civName || '—')}</td>
+      <td class="mono">${s.x != null ? `${s.x},${s.y}` : '—'}</td>
+      <td class="mono">${s.events}</td></tr>`).join('')}</tbody></table>`;
+});
+
+route('/sites/:id', async ([id]) => {
+  const d = await getJSON(`/api/sites/${id}`);
+  const s = d.site;
+  const pops = (s.populations || []).slice().sort((a, b) => b.n - a.n);
+  const popMax = pops[0]?.n || 1;
+  const structs = s.structures || [];
+  content.innerHTML = `
+    <a class="back" href="#/sites">← Sites</a>
+    <div class="figure-head"><h2>${esc(s.name)}</h2>${s.subname ? `<span class="chip">${esc(s.subname)}</span>` : ''}${s.type ? `<span class="chip">${esc(s.type)}</span>` : ''}${s.x != null ? `<span class="chip mono">tile ${s.x},${s.y}</span>` : ''}${d.region ? `<span class="chip">${esc(d.region.name)}</span>` : ''}</div>
+    ${s.ownerName || s.civLabel || s.parentCivName ? `<div class="sub dates">${s.ownerName ? `Ruler: <b>${esc(s.ownerName)}</b>` : ''}${s.civLabel ? ` · ${esc(s.civLabel)}` : ''}${s.parentCivName ? ` · parent: ${esc(s.parentCivName)}` : ''}</div>` : ''}
+    <div class="cols2"><div>
+      ${pops.length ? `<div class="panel"><h3>Population</h3><div class="skills">${pops.map(p => `<div class="skill-row"><span>${esc(p.race)}</span><div class="skill-bar"><i style="width:${Math.max(3, p.n / popMax * 100)}%"></i></div><span class="mono muted">${p.n}</span></div>`).join('')}</div></div>` : ''}
+      ${structs.length ? `<div class="panel"><h3>Structures (${structs.length})</h3>${structs.slice(0, 40).map(st => `<div class="small" style="padding:2px 0"><b>${esc(st.name || st.name2 || 'structure')}</b> <span class="chip">${esc(st.type || '')}</span></div>`).join('')}${structs.length > 40 ? `<div class="muted small">…and ${structs.length - 40} more</div>` : ''}</div>` : ''}
+      ${d.members && d.members.length ? `<div class="panel"><h3>Founders &amp; settlers</h3>${d.members.map(o => `<div class="small" style="padding:2px 0">${figLink(o.figureId)}</div>`).join('')}</div>` : ''}
+      ${d.occupants.length ? `<div class="panel"><h3>Linked figures</h3>${d.occupants.map(o => `<div class="small" style="padding:2px 0"><a href="#/figures/${o.figure_id}">${esc(o.name)}</a> <span class="chip">${esc(o.link_type)}</span></div>`).join('')}</div>` : ''}
+      ${d.artifacts.length ? `<div class="panel"><h3>Artifacts held</h3>${d.artifacts.map(a => `<div class="small"><a href="#/artifacts/${a.id}">${esc(a.name)}</a></div>`).join('')}</div>` : ''}
+      ${d.collections.length ? `<div class="panel"><h3>Stories here</h3>${d.collections.map(c => `<div class="small" style="padding:2px 0"><a href="#/wars/${c.id}">${esc(c.name || c.type)}</a> <span class="chip">${esc(c.type)}</span></div>`).join('')}</div>` : ''}
+    </div><div>
+      <div class="panel"><h3>History (${d.events.length})</h3>${eventTimeline(d.events)}</div>
+    </div></div>`;
+});
+
+// ---- creatures
+route('/creatures', async () => {
+  const d = await getJSON('/api/figures?civilized=0&limit=500');
+  content.innerHTML = `
+    <h2>Monsters, Beasts &amp; Dragons</h2>
+    <div class="sub">Named creatures — night creatures, forgotten beasts, titans, werebeasts and the wild folk.</div>
+    <div class="toolbar"><span class="count">${d.total} creatures</span></div>
+    ${figTable(d.figures)}`;
+});
+
+// ---- wars / collections
+route('/wars', async (params, url) => {
+  const type = url.searchParams.get('type') || 'war';
+  const types = ['war', 'battle', 'site conquered', 'beast attack', 'abduction', 'theft', 'persecution', 'duel', 'journey', 'ceremony', 'performance', 'competition', 'procession', 'occasion'];
+  const d = await getJSON(`/api/collections?type=${encodeURIComponent(type)}`);
+  content.innerHTML = `
+    <h2>Wars &amp; Events</h2>
+    <div class="sub">Event collections — the chronicles DF groups into stories.</div>
+    <div class="toolbar">${types.map(t => `<button class="${t === type ? 'primary' : ''}" onclick="location.hash='#/wars?type=${encodeURIComponent(t)}'">${esc(t)}</button>`).join('')}</div>
+    <table class="list"><thead><tr><th>Name</th><th>Years</th><th>Events</th><th>Site</th></tr></thead><tbody>
+    ${d.collections.map(c => `<tr class="click" onclick="location.hash='#/wars/${c.id}'">
+      <td><b>${esc(c.name || c.type)}</b></td>
+      <td class="mono">${c.startYear}${c.endYear && c.endYear !== c.startYear ? `–${c.endYear}` : ''}</td>
+      <td class="mono">${c.eventCount}</td>
+      <td>${c.siteId != null ? siteLink(c.siteId) : '<span class="muted">—</span>'}</td></tr>`).join('')}</tbody></table>`;
+});
+
+route('/wars/:id', async ([id]) => {
+  const d = await getJSON(`/api/collections/${id}`);
+  const c = d.collection;
+  content.innerHTML = `
+    <a class="back" href="#/wars">← Wars &amp; Events</a>
+    <div class="figure-head"><h2>${esc(c.name || c.type)}</h2><span class="chip">${esc(c.type)}</span><span class="chip mono">Y${c.startYear}–${c.endYear}</span></div>
+    ${d.civs.length ? `<div class="panel"><h3>Parties</h3>${d.civs.map(x => `<div class="small" style="padding:2px 0">${civLink(x.entityId)} <span class="chip">${esc(x.role)}</span> ${x.raceDisplay ? raceChip(x.race || '', x.raceDisplay) : ''}</div>`).join('')}</div>` : ''}
+    ${d.figures.length ? `<div class="panel"><h3>Key figures</h3>${d.figures.map(x => `<div class="small" style="padding:2px 0">${figLink(x.figure_id)} <span class="chip">${esc(x.role)}</span></div>`).join('')}</div>` : ''}
+    ${d.children.length ? `<div class="panel"><h3>Sub-collections</h3>${d.children.map(x => `<div class="small" style="padding:2px 0"><a href="#/wars/${x.id}">${esc(x.name || x.type)}</a> <span class="chip">${esc(x.type)}</span> <span class="mono muted">${x.eventCount} events</span></div>`).join('')}</div>` : ''}
+    <div class="panel"><h3>Events (${d.events.length})</h3>${eventTimeline(d.events)}</div>`;
+});
+
+// ---- chronicle (world_history.txt)
+route('/chronicle', async () => {
+  const d = await getJSON('/api/chronicle');
+  if (!d.text) {
+    content.innerHTML = `<h2>Chronicle</h2><p class="muted">No chronicle uploaded. Drop the DFHack <span class="mono">world_history.txt</span> companion file on the upload screen to add one.</p>`;
+    return;
+  }
+  const lines = d.text.split(/\r?\n/);
+  const html = [];
+  for (const line of lines) {
+    const t = line.trim();
+    if (!t) { html.push('<div class="chr-gap"></div>'); continue; }
+    if (/^[^,]*,\s*[a-z]/.test(t)) {
+      const [nm, race] = t.split(/,\s*/);
+      html.push(`<div class="chr-civ"><b>${esc(nm || 'Unnamed')}${race ? ` <span class="chip">${esc(race.toLowerCase())}</span>` : ''}</b></div>`);
+    } else if (/^\[/.test(t) || /^\s/.test(line)) {
+      html.push(`<div class="chr-leader">${esc(t.replace(/^\[\*\]\s*/, '★ '))}</div>`);
+    } else if (/^[A-Z]/.test(t) && t.length < 60 && !/[.]$/.test(t)) {
+      html.push(`<h3 class="chr-section">${esc(t)}</h3>`);
+    } else {
+      html.push(`<div class="chr-text">${esc(t)}</div>`);
+    }
+  }
+  content.innerHTML = `
+    <h2>Chronicle</h2>
+    <div class="sub">The DFHack world history chronicle, as exported — civilizations, their lines of rulers, and the deeds of the world.</div>
+    <div class="chronicle">${html.join('')}</div>`;
+});
+
+// ---- artifacts
+route('/artifacts', async () => {
+  const rows = await getJSON('/api/events?type=artifact+created&limit=50');
+  const stored = await getJSON('/api/events?type=artifact+stored&limit=50');
+  const arts = await getJSON('/api/artifacts');
+  content.innerHTML = `
+    <h2>Artifacts</h2>
+    <div class="sub">Named objects of legend.</div>
+    <table class="list"><thead><tr><th>Artifact</th><th>Held at</th></tr></thead><tbody>
+    ${arts.map(a => `<tr class="click" onclick="location.hash='#/artifacts/${a.id}'"><td><b>${esc(a.name)}</b></td><td>${a.siteId != null ? siteLink(a.siteId) : '<span class="muted">unstored</span>'}</td></tr>`).join('')}</tbody></table>`;
+});
+
+route('/artifacts/:id', async ([id]) => {
+  const arts = await getJSON('/api/artifacts');
+  const a = arts.find(x => String(x.id) === String(id));
+  const created = await getJSON('/api/events?type=artifact+created&limit=50');
+  const mine = created.events.filter(e => {
+    const raw = typeof e.raw === 'string' ? JSON.parse(e.raw) : e.raw;
+    return String(raw.artifact_id) === String(id);
+  });
+  content.innerHTML = `
+    <a class="back" href="#/artifacts">← Artifacts</a>
+    <div class="figure-head"><h2>${esc(a?.name || `artifact #${id}`)}</h2>${a && a.siteId != null ? `<span class="chip">stored at ${siteLink(a.siteId)}</span>` : '<span class="chip">unstored</span>'}</div>
+    <div class="panel"><h3>Creation</h3>${eventTimeline(mine.length ? mine : created.events.slice(0, 3))}</div>`;
+});
+
+// ---- library
+route('/library', async () => {
+  const d = await getJSON('/api/writings');
+  content.innerHTML = `
+    <h2>Library</h2>
+    <div class="sub">Written works, poems, songs and dances of the world.</div>
+    <div class="panel"><h3>Works</h3><table class="list"><thead><tr><th>Title</th><th>Author</th><th>Form</th><th>Style</th></tr></thead><tbody>
+    ${d.works.map(w => `<tr class="click" onclick="${w.authorId != null ? `location.hash='#/figures/${w.authorId}'` : ''}">
+      <td><b>“${esc(w.title)}”</b></td>
+      <td>${w.authorId != null ? figLink(w.authorId) : '<span class="muted">unknown</span>'}</td>
+      <td class="muted">${esc(w.form)}${w.formName ? ` (${esc(w.formName)})` : ''}</td>
+      <td class="muted">${esc(w.style || '')}</td></tr>`).join('')}</tbody></table></div>
+    <div class="panel"><h3>Forms</h3>${['poetic', 'musical', 'dance'].map(k =>
+    `<div style="margin:6px 0"><span class="chip era">${k}</span> ${d.forms.filter(f => f.kind === k).map(f => `<span class="chip">${esc(f.name)}</span>`).join('')}</div>`).join('')}</div>`;
+});
+
+// ---------------------------------------------------------------- router
+
+async function render() {
+  const hash = location.hash || '#/overview';
+  const [path, query] = hash.slice(1).split('?');
+  if (!WORLD || path === '/worlds') {
+    try { renderPicker((await getJSON('/api/worlds')).worlds); }
+    catch (e) { content.innerHTML = `<h2>No worlds available</h2><p class="muted">${esc(e.message)}</p>`; }
+    return;
+  }
+  const url = new URL('http://x' + (query ? '?' + query : ''));
+  const nav = $('#nav');
+  const key = '/' + (path.split('/')[1] || 'overview');
+  for (const a of nav.querySelectorAll('a')) a.classList.toggle('active', a.getAttribute('href') === '#' + key);
+
+  for (const { rx, fn } of routes) {
+    const m = path.match(rx);
+    if (!m) continue;
+    try {
+      await fn(m.slice(1), url);
+    } catch (err) {
+      console.error(err);
+      if (!WORLD) { renderPicker((await getJSON('/api/worlds')).worlds); return; }
+      content.innerHTML = `<h2>Error</h2><p class="muted">${esc(err.message)}</p>`;
+    }
+    return;
+  }
+  content.innerHTML = `<h2>Not found</h2><p class="muted">Unknown view <span class="mono">${esc(path)}</span>. <a href="#/overview">Go home</a>.</p>`;
+}
+
+window.addEventListener('hashchange', render);
+
+// search bar
+let searchTimer;
+$('#search').addEventListener('input', e => {
+  clearTimeout(searchTimer);
+  const q = e.target.value.trim();
+  if (!q) { $('#results').classList.remove('open'); return; }
+  searchTimer = setTimeout(async () => {
+    const d = await getJSON('/api/search?q=' + encodeURIComponent(q));
+    const box = $('#results');
+    if (!d.results.length) { box.classList.remove('open'); return; }
+    box.innerHTML = d.results.map(r => {
+      const frag = { figure: 'figures', site: 'sites', region: 'regions', civ: 'civs', artifact: 'artifacts', collection: 'wars', work: 'library' }[r.kind];
+      return `<div class="row" onclick="location.hash='#/${frag}/${r.id}';document.getElementById('results').classList.remove('open')">
+        <span>${esc(r.label)}</span><span class="kind">${esc(r.kind)}</span></div>`;
+    }).join('');
+    box.classList.add('open');
+  }, 180);
+});
+document.addEventListener('click', e => { if (!e.target.closest('#searchwrap')) $('#results').classList.remove('open'); });
+
+// ---------------------------------------------------------------- world picker
+
+function renderPicker(worlds) {
+  document.body.classList.add('picking');
+  content.innerHTML = `
+    <div class="picker">
+      <h1>⛰ Legends Explorer</h1>
+      <div class="sub">Choose an imported world to explore, or upload a new Dwarf Fortress legends XML export.</div>
+      ${worlds.length ? `<div class="world-grid">${worlds.map(w => `
+        <div class="world-card${w.id === WORLD ? ' active' : ''}" tabindex="0" data-id="${esc(w.id)}">
+          <button class="del" title="Delete this world" aria-label="Delete ${esc(w.name)}" data-id="${esc(w.id)}">✕</button>
+          <h3>${esc(w.name)}</h3>
+          ${w.altname ? `<div class="altname">“${esc(w.altname)}”</div>` : ''}
+          <div class="file">${esc(w.file)}${w.format === 'legends_plus' ? ' <span class="chip era">expanded</span>' : ''}${w.enriched && w.format !== 'legends_plus' ? ' <span class="chip era">✦ enriched</span>' : ''}${w.mapSize ? ` <span class="chip mono">${esc(w.mapSize)}</span>` : ''}</div>
+          ${w.error
+            ? `<div style="color:var(--danger)" class="small">${esc(w.error)}</div>`
+            : `<div class="stats">
+                <span><b>${w.figures}</b> figures</span>
+                <span><b>${w.events}</b> events</span>
+                <span><b>${w.sites}</b> sites</span>
+                <span><b>${w.civs}</b> civilizations</span>
+                <span><b>${w.regions}</b> regions</span>
+                <span>Y<b>${w.yearMin}</b>–<b>${w.yearMax}</b></span>
+              </div>
+              <div class="open-hint">${w.id === WORLD ? '● current world — click to re-open' : 'Open world →'}</div>`}
+        </div>`).join('')}</div>`
+        : '<p class="muted">No worlds imported yet — upload a <span class="mono">legends.xml</span> below.</p>'}
+      <div class="dropzone" id="dropzone" tabindex="0">
+        ⬆ Drop the Dwarf Fortress <b>legends XML</b> here — <span class="mono">region-NN-legends.xml</span> is the primary export.
+        Or select all of it at once: DFHack enrichment files
+        (<span class="mono">legends_plus.xml</span>, <span class="mono">world_map.csv</span>,
+        <span class="mono">world_sites_and_pops.txt</span>, <span class="mono">world_history.txt</span>)
+        are detected automatically.<br>
+        <span class="small">Upload just the legends XML first? We'll prompt you to add the enrichment files after import.</span>
+      </div>
+      <input type="file" id="fileinput" accept=".xml,.csv,.txt,text/xml,application/xml" multiple hidden>
+      <div class="upload-progress" id="uprog" hidden>
+        <div class="bar"><i></i></div>
+        <div class="msg"></div>
+      </div>
+    </div>`;
+  for (const card of content.querySelectorAll('.world-card')) {
+    const open = () => { if (!card.querySelector('[style*="danger"]')) setWorld(card.dataset.id); };
+    card.addEventListener('click', open);
+    card.addEventListener('keydown', e => { if (e.key === 'Enter') open(); });
+  }
+  for (const btn of content.querySelectorAll('.world-card .del')) {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      deleteWorld(btn.dataset.id);
+    });
+  }
+  const dz = $('#dropzone'), fi = $('#fileinput');
+  dz.addEventListener('click', () => fi.click());
+  dz.addEventListener('keydown', e => { if (e.key === 'Enter') fi.click(); });
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+  dz.addEventListener('drop', e => {
+    e.preventDefault(); dz.classList.remove('drag');
+    if (e.dataTransfer.files.length) uploadFiles([...e.dataTransfer.files]);
+  });
+  fi.addEventListener('change', () => { if (fi.files.length) uploadFiles([...fi.files]); });
+}
+
+function classifyFiles(files) {
+  const xmls = files.filter(f => /\.xml$/i.test(f.name));
+  const plus = xmls.find(f => /legends_plus/i.test(f.name)) || null;
+  const xml = xmls.find(f => f !== plus && /legends/i.test(f.name)) || plus || xmls[0] || null;
+  const companions = [];
+  for (const f of files) {
+    if (f === xml) continue;
+    const n = f.name.toLowerCase();
+    if (f === plus) companions.push(['plus', f]);
+    else if (n.endsWith('.csv') || n.includes('world_map')) companions.push(['map', f]);
+    else if (n.includes('sites_and_pops')) companions.push(['pops', f]);
+    else if (n.includes('history')) companions.push(['history', f]);
+  }
+  return { xml, companions };
+}
+
+async function uploadFiles(files) {
+  const { xml, companions } = classifyFiles(files);
+  if (!xml && companions.length && WORLD) {
+    // companion files dropped onto the picker → enrich the current world
+    for (const [kind, f] of companions)
+      await uploadXHR(`/api/world/${encodeURIComponent(WORLD)}/companion?kind=${kind}`, f);
+    showUploadMsg(`Enriched the current world with ${companions.length} file(s).`);
+    return;
+  }
+  if (!xml) return showUploadMsg('No .xml legends file found among the uploaded files.', true);
+  const prog = $('#uprog');
+  prog.innerHTML = '<div class="bar"><i></i></div><div class="msg"></div>';
+  const bar = prog.querySelector('i'), msg = prog.querySelector('.msg');
+  prog.hidden = false; msg.classList.remove('err'); bar.style.width = '0';
+  const total = 1 + companions.length;
+  const step = i => bar.style.width = (i / total * 100).toFixed(1) + '%';
+  step(0);
+  msg.textContent = `Importing ${xml.name} (1/${total})…`;
+  const resp = await uploadXHR('/api/upload?name=' + encodeURIComponent(xml.name), xml,
+    f => { if (f.lengthComputable) bar.style.width = (f.loaded / f.total * (1 / total) * 100).toFixed(1) + '%'; });
+  const world = resp && resp.world;
+  if (!world || !world.id) {
+    msg.classList.add('err');
+    msg.textContent = (resp && resp.error) || (world && world.error) || 'Upload failed';
+    return;
+  }
+  step(1);
+  for (let i = 0; i < companions.length; i++) {
+    const [kind, file] = companions[i];
+    msg.textContent = `Adding ${kind} companion (${1 + i}/${total})…`;
+    const r = await uploadXHR(`/api/world/${encodeURIComponent(world.id)}/companion?kind=${kind}`, file);
+    if (!r || r.error) {
+      msg.classList.add('err');
+      msg.textContent = `Companion ${file.name} failed: ${(r && r.error) || 'error'}`;
+      return;
+    }
+    step(2 + i);
+  }
+  bar.style.width = '100%';
+  if (world.format !== 'base') {
+    msg.textContent = `Imported “${world.name}”. Entering world…`;
+    setTimeout(() => setWorld(world.id), 500);
+    return;
+  }
+  renderEnrichPrompt(world);
+}
+
+const ENRICH_SLOTS = [
+  { kind: 'plus',    ico: '✦', accept: '.xml', label: 'legends_plus.xml',
+    desc: 'Expanded detail — identities, event relationships, peaks, rivers, world constructions' },
+  { kind: 'map',     ico: '▦', accept: '.csv', label: 'world_map.csv',
+    desc: 'Biome terrain map with elevation, evilness and savagery per tile' },
+  { kind: 'pops',    ico: '⚒', accept: '.txt', label: 'world_sites_and_pops.txt',
+    desc: 'Site names, owners and populations' },
+  { kind: 'history', ico: '✍', accept: '.txt', label: 'world_history.txt',
+    desc: 'The full written chronicle of the world' },
+];
+
+function renderEnrichPrompt(world) {
+  const prog = $('#uprog');
+  prog.hidden = false;
+  prog.innerHTML = `
+    <div class="enrich">
+      <h3>✦ Enrich “${esc(world.name)}”</h3>
+      <p class="muted">DFHack exports enrichment files next to <span class="mono">legends.xml</span>.
+        Add any of them to unlock the biome map, chronicle, populations and deeper event detail.
+        You can add more later from this screen.</p>
+      ${ENRICH_SLOTS.map(s => `
+        <label class="enrich-slot" data-kind="${s.kind}">
+          <input type="file" accept="${s.accept}" hidden>
+          <span class="ico">${s.ico}</span>
+          <span class="col"><b>${s.label}</b><em>${s.desc}</em></span>
+          <span class="st">Choose file…</span>
+        </label>`).join('')}
+      <div class="enrich-actions">
+        <button class="btn primary enter">Explore “${esc(world.name)}” →</button>
+      </div>
+    </div>`;
+  let added = 0;
+  for (const slot of prog.querySelectorAll('.enrich-slot')) {
+    const kind = slot.dataset.kind;
+    const input = slot.querySelector('input');
+    const st = slot.querySelector('.st');
+    input.addEventListener('change', async () => {
+      const f = input.files[0];
+      if (!f) return;
+      st.textContent = 'Adding…';
+      slot.classList.add('busy');
+      const r = await uploadXHR(`/api/world/${encodeURIComponent(world.id)}/companion?kind=${kind}`, f);
+      slot.classList.remove('busy');
+      if (r && !r.error) {
+        added++;
+        slot.classList.add('done');
+        st.textContent = '✓ ' + f.name;
+      } else {
+        slot.classList.add('fail');
+        st.textContent = '✕ ' + ((r && r.error) || 'failed');
+      }
+    });
+  }
+  prog.querySelector('.enter').addEventListener('click', () => setWorld(world.id));
+}
+
+function uploadXHR(url, file, prog) {
+  return new Promise(resolve => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', url);
+    if (prog) xhr.upload.onprogress = prog;
+    xhr.onload = () => {
+      let j = {};
+      try { j = JSON.parse(xhr.responseText); } catch { /* keep empty */ }
+      resolve(xhr.status === 200 ? j : { error: j.error || `HTTP ${xhr.status}` });
+    };
+    xhr.onerror = () => resolve({ error: 'network error' });
+    xhr.send(file);
+  });
+}
+
+async function deleteWorld(id) {
+  const btn = content.querySelector(`.world-card .del[data-id="${CSS.escape(id)}"]`);
+  if (btn && !btn.dataset.confirm) {
+    // two-step confirm inline so the name is visible before committing
+    btn.dataset.confirm = '1';
+    btn.textContent = 'Sure?';
+    btn.classList.add('confirm');
+    setTimeout(() => {
+      if (btn.isConnected && btn.dataset.confirm) {
+        delete btn.dataset.confirm;
+        btn.textContent = '✕';
+        btn.classList.remove('confirm');
+      }
+    }, 3000);
+    return;
+  }
+  try {
+    const r = await fetch('/api/world/' + encodeURIComponent(id), { method: 'DELETE' });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+    if (WORLD === id) {
+      WORLD = null;
+      localStorage.removeItem('legends.world');
+    }
+    const worlds = (await getJSON('/api/worlds')).worlds;
+    renderPicker(worlds);
+    showUploadMsg(`Deleted “${id}”.`, false);
+  } catch (e) {
+    showUploadMsg(`Delete failed: ${e.message}`, true);
+    if (btn) { delete btn.dataset.confirm; btn.textContent = '✕'; btn.classList.remove('confirm'); }
+  }
+}
+
+function showUploadMsg(text, isErr) {
+  const prog = $('#uprog'); prog.hidden = false;
+  let msg = prog.querySelector('.msg');
+  if (!msg) { msg = document.createElement('div'); msg.className = 'msg'; prog.appendChild(msg); }
+  msg.textContent = text; msg.classList.toggle('err', !!isErr);
+}
+
+async function loadChrome() {
+  const w = await getJSON('/api/world');
+  $('#curworld').textContent = w.meta.world_name || WORLD;
+  $('#eras').innerHTML = w.eras.map(e => `<span class="chip era">${esc(e.name)} · Y${e.startYear}</span>`).join(' ') +
+    `<div class="small">years ${w.yearMin}–${w.yearMax}</div>`;
+}
+
+async function setWorld(id) {
+  WORLD = id;
+  localStorage.setItem('legends.world', id);
+  document.body.classList.remove('picking');
+  await loadNames();
+  await loadChrome();
+  if (location.hash === '#/worlds' || location.hash === '' || location.hash === '#/')
+    location.hash = '#/overview';
+  render();
+}
+
+$('#switchworld').addEventListener('click', () => { location.hash = '#/worlds'; });
+
+// ---------------------------------------------------------------- boot
+
+(async () => {
+  let worlds = [];
+  try { worlds = (await getJSON('/api/worlds')).worlds; }
+  catch (e) { console.error('worlds list failed:', e); }
+  if (WORLD && !worlds.some(w => w.id === WORLD && !w.error)) {
+    WORLD = null;
+    localStorage.removeItem('legends.world');
+  }
+  if (!WORLD || location.hash === '#/worlds') return renderPicker(worlds);
+  await loadNames();
+  await loadChrome();
+  render();
+})();

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Legends Explorer — Dwarf Fortress world</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1 15 14H1Z' fill='%23e0b04f'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/styles.css?v=6">
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <div class="logo">⛰ Legends Explorer <span id="worldname"></span></div>
+    <div id="searchwrap">
+      <input id="search" placeholder="Search figures, sites, regions, civilizations…" autocomplete="off">
+      <div id="results"></div>
+    </div>
+    <button id="switchworld" title="Switch or import another world" style="white-space:nowrap">⇄ <span id="curworld">Worlds</span></button>
+    <div id="eras"></div>
+  </header>
+  <div id="main">
+    <nav id="nav">
+      <a href="#/overview"><span class="ic">☰</span>Overview</a>
+      <a href="#/map"><span class="ic">🗺</span>World Map</a>
+      <a href="#/figures"><span class="ic">👤</span>Figures</a>
+      <a href="#/civs"><span class="ic">🏰</span>Civilizations</a>
+      <a href="#/regions"><span class="ic">⛰</span>Regions</a>
+      <a href="#/sites"><span class="ic">🏠</span>Sites</a>
+      <a href="#/creatures"><span class="ic">🐉</span>Creatures</a>
+      <a href="#/wars"><span class="ic">⚔</span>Wars &amp; Events</a>
+      <a href="#/chronicle"><span class="ic">📖</span>Chronicle</a>
+      <a href="#/artifacts"><span class="ic">💍</span>Artifacts</a>
+      <a href="#/library"><span class="ic">📜</span>Library</a>
+    </nav>
+    <main id="content"></main>
+  </div>
+</div>
+<script src="/app.js?v=6"></script>
+</body>
+</html>
