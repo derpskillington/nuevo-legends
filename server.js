@@ -214,13 +214,26 @@ const routes = {
     return out;
   },
 
-  'GET /api/regions': () => q(`
+  'GET /api/regions': (p, url) => {
+    const SORTS = {
+      name: 'r.name COLLATE NOCASE',
+      type: 'r.type COLLATE NOCASE',
+      events: 'events',
+      sites: 'sites',
+    };
+    const sortKey = SORTS[url.searchParams.get('sort')] || null;
+    const dir = url.searchParams.get('dir') === 'desc' ? 'DESC' : 'ASC';
+    const order = sortKey
+      ? `ORDER BY ${sortKey} IS NULL, ${sortKey} ${dir}, r.id ${dir}`
+      : 'ORDER BY events DESC, r.evilness DESC';
+    return q(`
     SELECT r.id,r.name,r.type,r.evilness,rs.cx,rs.cy,COALESCE(rs.events,0) AS events,
       (SELECT COUNT(*) FROM sites s JOIN map_tiles t ON t.x=s.x AND t.y=s.y
         WHERE t.region_id=r.id) AS sites,
       (SELECT COUNT(*) FROM region_tiles rt WHERE rt.region_id=r.id) AS tiles
     FROM regions r LEFT JOIN region_stats rs ON rs.region_id=r.id
-    ORDER BY events DESC, r.evilness DESC`),
+    ${order}`);
+  },
 
   'GET /api/regions/:id': (p) => {
     const region = one('SELECT id,name,type,evilness FROM regions WHERE id=?', p.id);
@@ -552,7 +565,21 @@ const routes = {
     return { focus, nodes: [...nodes.values()], edges: uniqEdges, spouseEdges, partners: [...partners] };
   },
 
-  'GET /api/sites': () => q(`
+  'GET /api/sites': (p, url) => {
+    const SORTS = {
+      name: ['s.name COLLATE NOCASE'],
+      type: ['s.type COLLATE NOCASE'],
+      owner: ['s.owner_name COLLATE NOCASE'],
+      people: ['civName COLLATE NOCASE'],
+      tile: ['s.x', 's.y'],
+      events: ['events'],
+    };
+    const cols = SORTS[url.searchParams.get('sort')] || null;
+    const dir = url.searchParams.get('dir') === 'desc' ? 'DESC' : 'ASC';
+    const order = cols
+      ? 'ORDER BY ' + cols.map(c => `${c} IS NULL, ${c} ${dir}`).join(', ') + `, s.id ${dir}`
+      : 'ORDER BY events DESC, s.id';
+    return q(`
     SELECT s.id,s.type,s.name,s.x,s.y,s.subname,s.owner_name AS ownerName,
       s.civ_id AS civId,
       (SELECT COALESCE(e.name, LOWER(COALESCE(e.race_display,e.race))||' civilization #'||e.id)
@@ -560,7 +587,8 @@ const routes = {
       (SELECT COUNT(*) FROM events e WHERE e.site_id=s.id) AS events,
       (SELECT t.region_id FROM map_tiles t WHERE t.x=s.x AND t.y=s.y) AS regionId,
       (SELECT t.region_id FROM world_tiles t WHERE t.x=s.x AND t.y=s.y) AS worldRegionId
-    FROM sites s ORDER BY events DESC, s.id`),
+    FROM sites s ${order}`);
+  },
 
   'GET /api/sites/:id': (p) => {
     const site = one(`SELECT id,type,name,x,y,rect,civ_id AS civId,owner_id AS ownerId,

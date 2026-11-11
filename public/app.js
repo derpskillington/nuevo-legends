@@ -711,14 +711,7 @@ route('/figures', async (params, url) => {
   $('#fq').addEventListener('keydown', e => { if (e.key === 'Enter') reload(); });
   $('#frace').addEventListener('change', reload);
   $('#falive').addEventListener('change', reload);
-  for (const th of content.querySelectorAll('th.sortable')) {
-    th.addEventListener('click', () => {
-      const col = th.dataset.sort;
-      const nd = sort === col && dir === 'asc' ? 'desc' : 'asc';
-      const p = new URLSearchParams({ civilized: '1', race, q, alive, sort: col, dir: nd });
-      location.hash = `#/figures?${p}`;
-    });
-  }
+  bindSort(sort, dir, '#/figures', { civilized: '1', race, q, alive });
 });
 
 const FIG_COLS = [
@@ -729,15 +722,35 @@ const FIG_COLS = [
   { key: 'died', label: 'Died' },
 ];
 
+function srtTh(label, key, sortable) {
+  if (!sortable) return `<th>${label}</th>`;
+  const active = sortable.sort === key;
+  const arr = active ? (sortable.dir === 'asc' ? '▲' : '▼') : '⇅';
+  return `<th class="sortable${active ? ' active' : ''}" data-sort="${key}" title="Sort by ${label.toLowerCase()}"><span>${label}</span><span class="arr">${arr}</span></th>`;
+}
+
+function bindSort(sort, dir, path, params) {
+  for (const th of content.querySelectorAll('th.sortable')) {
+    th.addEventListener('click', () => {
+      const col = th.dataset.sort;
+      const nd = sort === col && dir === 'asc' ? 'desc' : 'asc';
+      const p = new URLSearchParams(params);
+      p.set('sort', col); p.set('dir', nd);
+      location.hash = `${path}?${p}`;
+    });
+  }
+}
+
+function readSort(url) {
+  return {
+    sort: url.searchParams.get('sort') || '',
+    dir: url.searchParams.get('dir') === 'desc' ? 'desc' : 'asc',
+  };
+}
+
 function figTable(rows, sortable) {
   if (!rows.length) return '<p class="muted">Nothing found.</p>';
-  const th = c => {
-    if (!sortable) return `<th>${c.label}</th>`;
-    const active = sortable.sort === c.key;
-    const arr = active ? (sortable.dir === 'asc' ? '▲' : '▼') : '⇅';
-    return `<th class="sortable${active ? ' active' : ''}" data-sort="${c.key}" title="Sort by ${c.key}"><span>${c.label}</span><span class="arr">${arr}</span></th>`;
-  };
-  return `<table class="list"><thead><tr>${FIG_COLS.map(th).join('')}</tr></thead><tbody>
+  return `<table class="list"><thead><tr>${FIG_COLS.map(c => srtTh(c.label, c.key, sortable)).join('')}</tr></thead><tbody>
     ${rows.map(f => `<tr class="click" onclick="location.hash='#/figures/${f.id}'">
       <td>${f.sex === 'F' ? '♀' : f.sex === 'M' ? '♂' : '∗'} <b>${esc(f.name)}</b></td>
       <td>${raceChip(f.race, f.raceDisplay)}</td>
@@ -976,15 +989,18 @@ route('/civs/:id', async ([id]) => {
 });
 
 // ---- regions
-route('/regions', async () => {
-  const rs = await getJSON('/api/regions');
+route('/regions', async (params, url) => {
+  const { sort, dir } = readSort(url);
+  const rs = await getJSON(`/api/regions?sort=${encodeURIComponent(sort)}&dir=${dir}`);
+  const REG_COLS = [['name', 'Region'], ['type', 'Type'], ['events', 'Events'], ['sites', 'Sites']];
   content.innerHTML = `
     <h2>Regions</h2>
-    <div class="sub">The lands of the world, ordered by how loudly history happened in them.</div>
-    <table class="list"><thead><tr><th>Region</th><th>Type</th><th>Events</th><th>Sites</th></tr></thead><tbody>
+    <div class="sub">The lands of the world, ordered by how loudly history happened in them. Click a column header to sort.</div>
+    <table class="list"><thead><tr>${REG_COLS.map(([k, l]) => srtTh(l, k, { sort, dir })).join('')}</tr></thead><tbody>
     ${rs.map(r => `<tr class="click" onclick="location.hash='#/regions/${r.id}'">
       <td><span class="sw" style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${regionColor(r.type)};margin-right:8px"></span><b>${esc(r.name)}</b></td>
       <td class="muted">${esc(r.type)}</td><td class="mono">${r.events}</td><td class="mono">${r.sites}</td></tr>`).join('')}</tbody></table>`;
+  bindSort(sort, dir, '#/regions', {});
 });
 
 route('/regions/:id', async ([id]) => {
@@ -1009,12 +1025,14 @@ route('/regions/:id', async ([id]) => {
 });
 
 // ---- sites
-route('/sites', async () => {
-  const ss = await getJSON('/api/sites');
+route('/sites', async (params, url) => {
+  const { sort, dir } = readSort(url);
+  const ss = await getJSON(`/api/sites?sort=${encodeURIComponent(sort)}&dir=${dir}`);
+  const SITE_COLS = [['name', 'Site'], ['type', 'Type'], ['owner', 'Owner'], ['people', 'People'], ['tile', 'Tile'], ['events', 'Events']];
   content.innerHTML = `
     <h2>Sites</h2>
-    <div class="sub">Fortresses, towns, caves and lairs — with owners and peoples where recorded.</div>
-    <table class="list"><thead><tr><th>Site</th><th>Type</th><th>Owner</th><th>People</th><th>Tile</th><th>Events</th></tr></thead><tbody>
+    <div class="sub">Fortresses, towns, caves and lairs — with owners and peoples where recorded. Click a column header to sort.</div>
+    <table class="list"><thead><tr>${SITE_COLS.map(([k, l]) => srtTh(l, k, { sort, dir })).join('')}</tr></thead><tbody>
     ${ss.map(s => `<tr class="click" onclick="location.hash='#/sites/${s.id}'">
       <td><b>${esc(s.name)}</b>${s.subname ? `<div class="small muted">${esc(s.subname)}</div>` : ''}</td>
       <td class="muted">${esc(s.type)}</td>
@@ -1022,6 +1040,7 @@ route('/sites', async () => {
       <td class="muted">${esc(s.civName || '—')}</td>
       <td class="mono">${s.x != null ? `${s.x},${s.y}` : '—'}</td>
       <td class="mono">${s.events}</td></tr>`).join('')}</tbody></table>`;
+  bindSort(sort, dir, '#/sites', {});
 });
 
 route('/sites/:id', async ([id]) => {
@@ -1047,13 +1066,15 @@ route('/sites/:id', async ([id]) => {
 });
 
 // ---- creatures
-route('/creatures', async () => {
-  const d = await getJSON('/api/figures?civilized=0&limit=500');
+route('/creatures', async (params, url) => {
+  const { sort, dir } = readSort(url);
+  const d = await getJSON(`/api/figures?civilized=0&sort=${encodeURIComponent(sort)}&dir=${dir}&limit=500`);
   content.innerHTML = `
     <h2>Monsters, Beasts &amp; Dragons</h2>
-    <div class="sub">Named creatures — night creatures, forgotten beasts, titans, werebeasts and the wild folk.</div>
+    <div class="sub">Named creatures — night creatures, forgotten beasts, titans, werebeasts and the wild folk. Click a column header to sort.</div>
     <div class="toolbar"><span class="count">${d.total} creatures</span></div>
-    ${figTable(d.figures)}`;
+    ${figTable(d.figures, { sort, dir })}`;
+  bindSort(sort, dir, '#/creatures', {});
 });
 
 // ---- wars / collections
