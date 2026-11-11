@@ -690,7 +690,9 @@ route('/figures', async (params, url) => {
   const race = url.searchParams.get('race') || '';
   const q = url.searchParams.get('q') || '';
   const alive = url.searchParams.get('alive') || '';
-  const d = await getJSON(`/api/figures?civilized=1&race=${encodeURIComponent(race)}&q=${encodeURIComponent(q)}&alive=${alive}&limit=300`);
+  const sort = url.searchParams.get('sort') || '';
+  const dir = url.searchParams.get('dir') === 'desc' ? 'desc' : 'asc';
+  const d = await getJSON(`/api/figures?civilized=1&race=${encodeURIComponent(race)}&q=${encodeURIComponent(q)}&alive=${alive}&sort=${encodeURIComponent(sort)}&dir=${dir}&limit=300`);
   const races = (await getJSON('/api/world')).races.filter(r => ['DWARF', 'HUMAN', 'ELF', 'GOBLIN'].includes(r.race));
   content.innerHTML = `
     <h2>Historical Figures</h2>
@@ -701,19 +703,41 @@ route('/figures', async (params, url) => {
       <select id="falive"><option value="">Living &amp; dead</option><option value="1" ${alive ? 'selected' : ''}>Living only</option></select>
       <span class="count">${d.total} figures</span>
     </div>
-    ${figTable(d.figures)}`;
+    ${figTable(d.figures, { sort, dir })}`;
   const reload = () => {
-    const p = new URLSearchParams({ civilized: '1', race: $('#frace').value, q: $('#fq').value, alive: $('#falive').value });
+    const p = new URLSearchParams({ civilized: '1', race: $('#frace').value, q: $('#fq').value, alive: $('#falive').value, sort, dir });
     location.hash = `#/figures?${p}`;
   };
   $('#fq').addEventListener('keydown', e => { if (e.key === 'Enter') reload(); });
   $('#frace').addEventListener('change', reload);
   $('#falive').addEventListener('change', reload);
+  for (const th of content.querySelectorAll('th.sortable')) {
+    th.addEventListener('click', () => {
+      const col = th.dataset.sort;
+      const nd = sort === col && dir === 'asc' ? 'desc' : 'asc';
+      const p = new URLSearchParams({ civilized: '1', race, q, alive, sort: col, dir: nd });
+      location.hash = `#/figures?${p}`;
+    });
+  }
 });
 
-function figTable(rows) {
+const FIG_COLS = [
+  { key: 'name', label: 'Name' },
+  { key: 'people', label: 'People' },
+  { key: 'role', label: 'Role' },
+  { key: 'born', label: 'Born' },
+  { key: 'died', label: 'Died' },
+];
+
+function figTable(rows, sortable) {
   if (!rows.length) return '<p class="muted">Nothing found.</p>';
-  return `<table class="list"><thead><tr><th>Name</th><th>People</th><th>Role</th><th>Born</th><th>Died</th></tr></thead><tbody>
+  const th = c => {
+    if (!sortable) return `<th>${c.label}</th>`;
+    const active = sortable.sort === c.key;
+    const arr = active ? (sortable.dir === 'asc' ? '▲' : '▼') : '⇅';
+    return `<th class="sortable${active ? ' active' : ''}" data-sort="${c.key}" title="Sort by ${c.key}"><span>${c.label}</span><span class="arr">${arr}</span></th>`;
+  };
+  return `<table class="list"><thead><tr>${FIG_COLS.map(th).join('')}</tr></thead><tbody>
     ${rows.map(f => `<tr class="click" onclick="location.hash='#/figures/${f.id}'">
       <td>${f.sex === 'F' ? '♀' : f.sex === 'M' ? '♂' : '∗'} <b>${esc(f.name)}</b></td>
       <td>${raceChip(f.race, f.raceDisplay)}</td>

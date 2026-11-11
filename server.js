@@ -339,8 +339,21 @@ const routes = {
     const w = where.length ? 'WHERE ' + where.join(' AND ') : '';
     const limit = Math.min(parseInt(url.searchParams.get('limit') || '200', 10), 1000);
     const offset = parseInt(url.searchParams.get('offset') || '0', 10);
+    // whitelisted sort columns: unknown/null values sink to the bottom, id breaks ties
+    const SORTS = {
+      name: 'f.name COLLATE NOCASE',
+      people: 'f.race_display COLLATE NOCASE',
+      role: 'f.associated_type COLLATE NOCASE',
+      born: 'f.birth_year',
+      died: 'f.death_year',
+    };
+    const sortKey = SORTS[url.searchParams.get('sort')] || null;
+    const dir = url.searchParams.get('dir') === 'desc' ? 'DESC' : 'ASC';
+    const order = sortKey
+      ? `ORDER BY ${sortKey} IS NULL, ${sortKey} ${dir}, f.id ${dir}`
+      : 'ORDER BY f.birth_year, f.id';
     const total = one(`SELECT COUNT(*) AS c FROM figures f ${w}`, ...args).c;
-    const rows = q(`${figBrief} f ${w} ORDER BY f.birth_year, f.id LIMIT ? OFFSET ?`, ...args, limit, offset);
+    const rows = q(`${figBrief} f ${w} ${order} LIMIT ? OFFSET ?`, ...args, limit, offset);
     return { total, figures: rows };
   },
 
