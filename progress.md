@@ -1,0 +1,102 @@
+# Progress — Legends Explorer
+
+Last updated: 2026-11-12
+
+## What this is
+
+A zero-dependency browser for Dwarf Fortress legends exports. Python 3 stdlib
+importer → SQLite; Node 22 (`node:sqlite`) API + static host; vanilla JS dark
+SPA. No npm, no build step, no framework.
+
+- Repo: https://github.com/derpskillington/nuevo-legends (private, branch `main`)
+- Run: `node --experimental-sqlite server.js 8788` → http://localhost:8788
+- Worlds live in `worlds/<id>.db` (gitignored); test exports in `samples/` (gitignored)
+
+## Current state: working, verified in browser
+
+`worlds/region11-00100-01-01.db` — region11 imported from the standard
+`legends.xml` (base format, CP437) and enriched with all four DFHack
+companions. 11,977 figures / 56,694 events / 5,541 collections /
+16,641 biome tiles / 129×129 map / chronicle / populations.
+
+## Recent work (newest first)
+
+1. **Sortable column headers on Sites, Regions, Creatures** (`ae8c4b1`)
+   - Shared `srtTh` / `bindSort` / `readSort` helpers in `public/app.js`
+   - `/api/sites` + `/api/regions` gained whitelisted `sort` + `dir` params
+     (NULL values sink to the bottom; `id` / `x,y` tiebreaks)
+   - Creatures tab reuses the figures sort
+   - Sort state lives in the URL hash → survives reload and composes with filters
+   - Columns: Sites (Site/Type/Owner/People/Tile/Events), Regions
+     (Region/Type/Events/Sites), Creatures (Name/Race/Role/Born/Died)
+
+2. **Figures tab sorting** (`68e27e8`, `1a10388`)
+   - Same click-to-sort mechanism, server-side over the whole filtered set
+   - "People" column label renamed to **Race**
+
+3. **Enrichment prompt on upload** (pushed earlier)
+   - `legends.xml` is the primary import; after it finishes the launcher shows
+     a "✦ Enrich" panel with four file slots (`legends_plus.xml`,
+     `world_map.csv`, `world_sites_and_pops.txt`, `world_history.txt`)
+   - New importer mode `merge_plus()` / `--companion plus`: **additive** merge
+     of legends_plus onto a base world — fills gaps, adds expanded-only tables
+     (identities, event_relationships, peaks, rivers, entity_children…), never
+     clobbers base names/coords/raws, idempotent. Merges in ~1.5 s
+   - Auto-classification on multi-file drop; companion-only drop enriches the
+     current world; enriched worlds get a ✦ chip on the launcher card
+   - Endpoint: `POST /api/world/<id>/companion?kind=plus|map|pops|history`
+
+4. **Standard-format import fixed**
+   - Root cause of the `ParseError`: DF's CP437 standard export embeds **raw
+     color control bytes** (`0x10`–`0x1A`) inside strings — illegal XML.
+     Fix: strip XML-illegal control chars after decode, before parsing
+     (`importer.py` main, `CTRL_RE` for the .txt companions)
+   - `race_name(None)` hardened (4 raceless figures in region11)
+   - Positional `INSERT`s converted to explicit column lists
+   - `CIVILIZED_LC`: civilized flag comparison was case-broken for expanded
+     (lowercase) races — always false; fixed
+
+5. **Delete world** — `DELETE /api/world/<id>` (id-validated, closes cached
+   handle, unlinks `.db` + WAL/SHM) + ✕ button with two-step inline confirm
+   ("Sure?", 3 s revert); deleting the current world clears `legends.world`
+
+## Architecture notes (don't relearn these the hard way)
+
+- Two tile tables: `map_tiles` (legacy event-vote map) vs `world_tiles`
+  (CSV biome map). `/api/map` returns `compact:true` + `worldTiles` when
+  biome tiles exist; frontend picks `drawBiomeMap` vs legacy `drawMap`.
+  The map never invents geography — data-derived only.
+- Biome naming from CSV only fills **unnamed** regions; base XML region
+  names are always preserved.
+- Companion re-imports are idempotent (wipe expanded-only tables first,
+  `NOT EXISTS` dedupe on link inserts).
+- Upload flow: `POST /api/upload?name=` → `{world:{…}}`; id collision gets
+  `-2`, `-3`… suffixes. Importer runs as a fresh `python3` subprocess, so
+  importer-only edits need no server restart; `server.js` edits do
+  (`node --experimental-sqlite server.js 8788`).
+- Cache-busters in `public/index.html` are at **`?v=9`** — bump on every
+  frontend change.
+- GitHub web-UI edits happen: the README was trimmed remotely once
+  (`c04ae83`, 104 lines removed). Rebase onto remote changes and keep the
+  remote's README.
+- Git identity for commits: `derpskillington <derpskillington@users.noreply.github.com>`
+  (repo-local config; the machine-global config is a placeholder).
+- No SSH keys; push via `gh` (installed, authenticated to keyring).
+
+## Verification checklist (all green)
+
+- Standard XML upload → import → enrichment prompt → all 4 slots → enter world
+- Enriched figure page shows IDENTITIES / OFFICES / POSITIONS; biome map
+  paints 16,641 tiles, rivers, peaks; chronicle decodes CP437 accents
+- Sort clicks on Figures / Creatures / Regions / Sites (asc → desc, arrows,
+  active highlight, URL state, filters preserved)
+- Delete world incl. currently-selected edge case; traversal guard
+- Idempotency: re-running `merge_plus` changes no counts
+
+## Open / possible next steps
+
+- Nothing broken or outstanding. Natural candidates if wanted:
+  - Sortable headers on remaining list tabs (Civilizations, Wars, Artifacts, Library)
+  - Pagination controls on Figures (currently first 300/500 of a filtered set)
+  - CI or a smoke-test script that imports `samples/` and hits the API
+  - A `LICENSE` file if the repo ever goes public
