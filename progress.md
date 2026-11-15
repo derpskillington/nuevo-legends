@@ -21,12 +21,16 @@ companions. 11,977 figures / 56,694 events / 5,541 collections /
 
 ## Recent work (newest first)
 
-1. **Family tree no longer clips ancestors** (2026-11-15)
-   - Rooting the tree at a young figure drew every ancestor at negative y
-     (above the SVG `viewBox` top) → unreachable, looked like "just a line up"
-   - `drawTree` normalized x by `minX` but not y; now offsets y by `minY` so
-     all generations sit inside the canvas and `#treewrap` scrolls to them
-   - Verified across young / parent / ancestor roots: 0 nodes off-canvas
+1. **Family tree: reachable ancestors + scrollable viewport** (2026-11-15)
+   - Rooting at a young figure drew every ancestor at negative y (above the SVG
+     `viewBox` top) → unreachable, looked like "just a line up". `drawTree`
+     normalized x by `minX` but not y; now offsets y by `minY` so all
+     generations sit inside the canvas
+   - `#treewrap` was the full tree height, so only a horizontal scrollbar
+     showed and the wheel over it panned left/right only. Now capped at
+     `calc(100vh - 220px)` → self-contained viewport with BOTH scrollbars,
+     and the focused figure auto-centres on render (scrollIntoView of focus)
+   - Verified: `canY`/`canX` both true, focus centred, ancestors scroll into view
 
 2. **Sortable column headers on Sites, Regions, Creatures, Civilizations** (`ae8c4b1`, civs 2026-11-15)
    - Shared `srtTh` / `bindSort` / `readSort` helpers in `public/app.js`

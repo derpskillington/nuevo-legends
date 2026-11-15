@@ -945,7 +945,12 @@ function drawTree(t) {
     return `<line class="tedge spouse" x1="${lft.x + W}" y1="${lft.y + H / 2}" x2="${rgt.x}" y2="${rgt.y + H / 2}"></line>`;
   }).join('');
 
-  $('#treewrap').innerHTML = `<svg id="tree" width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}">${edgeSvg}${spouseSvg}${nodeSvg}</svg>`;
+  const wrap = $('#treewrap');
+  wrap.innerHTML = `<svg id="tree" width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}">${edgeSvg}${spouseSvg}${nodeSvg}</svg>`;
+  // centre the focused figure so ancestors above and descendants below are reachable
+  const fc = el(t.focus);
+  wrap.scrollLeft = Math.max(0, fc.x + W / 2 - wrap.clientWidth / 2);
+  wrap.scrollTop = Math.max(0, fc.y + H / 2 - wrap.clientHeight / 2);
 }
 
 // ---- civilizations

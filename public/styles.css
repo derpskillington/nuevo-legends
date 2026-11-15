@@ -187,7 +187,7 @@ table.list tr.click:hover td { background: var(--surface2); }
 .tl-desc b { color: var(--fg); }
 
 /* ---------- family tree ---------- */
-#treewrap { overflow: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--bg2); }
+#treewrap { overflow: auto; max-height: calc(100vh - 220px); min-height: 320px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg2); }
 #tree { display: block; }
 .tnode { cursor: pointer; }
 .tnode rect { rx: 8; stroke-width: 1.5; }
