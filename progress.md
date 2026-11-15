@@ -21,7 +21,14 @@ companions. 11,977 figures / 56,694 events / 5,541 collections /
 
 ## Recent work (newest first)
 
-1. **Sortable column headers on Sites, Regions, Creatures, Civilizations** (`ae8c4b1`, civs 2026-11-15)
+1. **Family tree no longer clips ancestors** (2026-11-15)
+   - Rooting the tree at a young figure drew every ancestor at negative y
+     (above the SVG `viewBox` top) → unreachable, looked like "just a line up"
+   - `drawTree` normalized x by `minX` but not y; now offsets y by `minY` so
+     all generations sit inside the canvas and `#treewrap` scrolls to them
+   - Verified across young / parent / ancestor roots: 0 nodes off-canvas
+
+2. **Sortable column headers on Sites, Regions, Creatures, Civilizations** (`ae8c4b1`, civs 2026-11-15)
    - Shared `srtTh` / `bindSort` / `readSort` helpers in `public/app.js`
    - `/api/sites` + `/api/regions` + `/api/entities` gained whitelisted
      `sort` + `dir` params (NULL values sink to the bottom; `id` / `x,y` tiebreaks)
@@ -31,11 +38,11 @@ companions. 11,977 figures / 56,694 events / 5,541 collections /
      (Region/Type/Events/Sites), Creatures (Name/Race/Role/Born/Died),
      Civilizations (Name/People/Known members/Conflicts — default pop desc)
 
-2. **Figures tab sorting** (`68e27e8`, `1a10388`)
+3. **Figures tab sorting** (`68e27e8`, `1a10388`)
    - Same click-to-sort mechanism, server-side over the whole filtered set
    - "People" column label renamed to **Race**
 
-3. **Enrichment prompt on upload** (pushed earlier)
+4. **Enrichment prompt on upload** (pushed earlier)
    - `legends.xml` is the primary import; after it finishes the launcher shows
      a "✦ Enrich" panel with four file slots (`legends_plus.xml`,
      `world_map.csv`, `world_sites_and_pops.txt`, `world_history.txt`)
@@ -47,7 +54,7 @@ companions. 11,977 figures / 56,694 events / 5,541 collections /
      current world; enriched worlds get a ✦ chip on the launcher card
    - Endpoint: `POST /api/world/<id>/companion?kind=plus|map|pops|history`
 
-4. **Standard-format import fixed**
+5. **Standard-format import fixed**
    - Root cause of the `ParseError`: DF's CP437 standard export embeds **raw
      color control bytes** (`0x10`–`0x1A`) inside strings — illegal XML.
      Fix: strip XML-illegal control chars after decode, before parsing
@@ -57,7 +64,7 @@ companions. 11,977 figures / 56,694 events / 5,541 collections /
    - `CIVILIZED_LC`: civilized flag comparison was case-broken for expanded
      (lowercase) races — always false; fixed
 
-5. **Delete world** — `DELETE /api/world/<id>` (id-validated, closes cached
+6. **Delete world** — `DELETE /api/world/<id>` (id-validated, closes cached
    handle, unlinks `.db` + WAL/SHM) + ✕ button with two-step inline confirm
    ("Sure?", 3 s revert); deleting the current world clears `legends.world`
 

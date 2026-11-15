@@ -908,12 +908,14 @@ function drawTree(t) {
     pos.set(id, { x: i * (W + GX), y: L * (H + GY) });
   }
   const xs = [...pos.values()].map(p => p.x);
+  const ys = [...pos.values()].map(p => p.y);
   const minX = Math.min(...xs), maxX = Math.max(...xs);
-  const svgW = maxX - minX + W + 40, svgH = (Math.max(...level.values()) - Math.min(...level.values())) * (H + GY) + H + 40;
+  const minY = Math.min(...ys), maxY = Math.max(...ys);
+  const svgW = maxX - minX + W + 40, svgH = maxY - minY + H + 40;
 
   const el = id => {
     const p = pos.get(id);
-    return { x: p.x - minX + 20, y: p.y + 20 };
+    return { x: p.x - minX + 20, y: p.y - minY + 20 };
   };
   const sexCls = n => n.sex === 'F' ? 'f' : 'm';
   const nodeSvg = [...nodes.values()].map(n => {
