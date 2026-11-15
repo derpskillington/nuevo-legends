@@ -361,7 +361,7 @@ const routes = {
     if (url.searchParams.get('alive') === '1') where.push('f.death_year IS NULL');
     if (url.searchParams.get('dead') === '1') where.push('f.death_year IS NOT NULL');
     const s = url.searchParams.get('q');
-    if (s) { where.push('f.name LIKE ?'); args.push('%' + s + '%'); }
+    if (s) { where.push(`f.name LIKE ? ESCAPE '\\'`); args.push('%' + s.replace(/[\\%_]/g, '\\$&') + '%'); }
     const w = where.length ? 'WHERE ' + where.join(' AND ') : '';
     const limit = Math.min(parseInt(url.searchParams.get('limit') || '200', 10), 1000);
     const offset = parseInt(url.searchParams.get('offset') || '0', 10);
@@ -713,25 +713,30 @@ const routes = {
   },
 
   'GET /api/search': (p, url) => {
-    const s = '%' + (url.searchParams.get('q') || '') + '%';
-    if (s === '%%') return { results: [] };
+    const raw = (url.searchParams.get('q') || '').trim();
+    if (!raw) return { results: [] };
+    // literal substring match — escape LIKE metacharacters (% _ \)
+    const s = '%' + raw.replace(/[\\%_]/g, '\\$&') + '%';
     const out = [];
     const push = (kind, rows, label, idk = 'id') => {
-      for (const r of rows) out.push({ kind, id: r[idk], label: r[label] });
+      for (const r of rows)
+        out.push(r.x == null || r.y == null
+          ? { kind, id: r[idk], label: r[label] }
+          : { kind, id: r[idk], label: r[label], x: r.x, y: r.y });
     };
-    push('figure', q('SELECT id,name FROM figures WHERE name LIKE ? LIMIT 12', s), 'name');
+    push('figure', q(`SELECT id,name FROM figures WHERE name LIKE ? ESCAPE '\\' LIMIT 12`, s), 'name');
     push('figure', q(`SELECT f.id, 'Unnamed '||COALESCE(f.race_display,'figure')||' #'||f.id AS name
       FROM identities i JOIN figures f ON f.id=i.hfid
-      WHERE i.name LIKE ? AND f.name IS NULL LIMIT 12`, s), 'name');
-    push('site', q('SELECT id,name,type FROM sites WHERE name LIKE ? LIMIT 8', s), 'name');
-    push('region', q('SELECT id,name,type FROM regions WHERE name LIKE ? LIMIT 8', s), 'name');
+      WHERE i.name LIKE ? ESCAPE '\\' AND f.name IS NULL LIMIT 12`, s), 'name');
+    push('site', q(`SELECT id,name,type FROM sites WHERE name LIKE ? ESCAPE '\\' LIMIT 8`, s), 'name');
+    push('region', q(`SELECT id,name,type FROM regions WHERE name LIKE ? ESCAPE '\\' LIMIT 8`, s), 'name');
     push('civ', q(`SELECT id, COALESCE(name, LOWER(COALESCE(race_display,race))||' civilization #'||id) AS name
-      FROM entities WHERE name LIKE ? OR LOWER(COALESCE(race_display,race)) LIKE ? LIMIT 8`, s, s), 'name');
-    push('artifact', q('SELECT id,name FROM artifacts WHERE name LIKE ? LIMIT 8', s), 'name');
-    push('peak', q('SELECT id,name FROM peaks WHERE name LIKE ? LIMIT 6', s), 'name');
-    push('construction', q('SELECT id,name,type FROM constructions WHERE name LIKE ? LIMIT 6', s), 'name');
-    push('collection', q('SELECT id,name,type FROM event_collections WHERE name LIKE ? OR type LIKE ? LIMIT 12', s, s), 'name');
-    push('work', q('SELECT id,title FROM written_contents WHERE title LIKE ? LIMIT 8', s), 'title');
+      FROM entities WHERE name LIKE ? ESCAPE '\\' OR LOWER(COALESCE(race_display,race)) LIKE ? ESCAPE '\\' LIMIT 8`, s, s), 'name');
+    push('artifact', q(`SELECT id,name FROM artifacts WHERE name LIKE ? ESCAPE '\\' LIMIT 8`, s), 'name');
+    push('peak', q(`SELECT id,name,x,y FROM peaks WHERE name LIKE ? ESCAPE '\\' LIMIT 6`, s), 'name');
+    push('construction', q(`SELECT id,name,type,x,y FROM constructions WHERE name LIKE ? ESCAPE '\\' LIMIT 6`, s), 'name');
+    push('collection', q(`SELECT id,name,type FROM event_collections WHERE name LIKE ? ESCAPE '\\' OR type LIKE ? ESCAPE '\\' LIMIT 12`, s, s), 'name');
+    push('work', q(`SELECT id,title FROM written_contents WHERE title LIKE ? ESCAPE '\\' LIMIT 8`, s), 'title');
     return { results: out };
   },
 };

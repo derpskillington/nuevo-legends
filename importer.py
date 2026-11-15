@@ -329,6 +329,8 @@ CREATE TABLE IF NOT EXISTS region_stats(
 def parse_xy(text):
     if not text:
         return None, None
+    # world_construction coords are pipe-separated point lists; anchor on the first point
+    text = text.split("|")[0]
     parts = text.split(",")
     try:
         x, y = int(parts[0]), int(parts[1])

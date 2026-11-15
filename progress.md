@@ -21,7 +21,27 @@ companions. 11,977 figures / 56,694 events / 5,541 collections /
 
 ## Recent work (newest first)
 
-1. **Family tree: reachable ancestors + scrollable viewport** (2026-11-15)
+1. **Realtime search rebuilt** (2026-11-15)
+   - Top-bar type-ahead over names: 140 ms debounce, `AbortController` +
+     generation counter kill stale in-flight responses (old one could
+     re-open the dropdown after you clicked a result, or overwrite newer
+     results while typing fast)
+   - Results grouped by kind with sticky headers, `<mark>` substring
+     highlight, "No matches" empty state, keyboard nav (↑/↓/Enter/Esc,
+     `/` focuses+selects), aria combobox/listbox
+   - Peaks & constructions have no detail page → click deep-links
+     `#/map?focus=x,y&n=<name>`; `drawBiomeMap` paints a gold ring + label
+     at the tile (verified by pixel probe)
+   - Server: LIKE metachars (`% _ \`) now literal (`ESCAPE '\\'` — note the
+     double backslash, JS template eats one); search returns `x,y` for
+     peak/construction hits
+   - `parse_xy` fixed: world_construction coords are pipe-separated point
+     lists (`"48,7|"`) → was NULL, now anchors first point; existing DBs
+     backfilled via idempotent `--companion plus` re-merge
+     (`importer.py --companion plus <db> <file>` — db before file!)
+   - Cache-busters at **`?v=13`**
+
+2. **Family tree: reachable ancestors + scrollable viewport** (2026-11-15)
    - Rooting at a young figure drew every ancestor at negative y (above the SVG
      `viewBox` top) → unreachable, looked like "just a line up". `drawTree`
      normalized x by `minX` but not y; now offsets y by `minY` so all
@@ -32,7 +52,7 @@ companions. 11,977 figures / 56,694 events / 5,541 collections /
      and the focused figure auto-centres on render (scrollIntoView of focus)
    - Verified: `canY`/`canX` both true, focus centred, ancestors scroll into view
 
-2. **Sortable column headers on Sites, Regions, Creatures, Civilizations** (`ae8c4b1`, civs 2026-11-15)
+3. **Sortable column headers on Sites, Regions, Creatures, Civilizations** (`ae8c4b1`, civs 2026-11-15)
    - Shared `srtTh` / `bindSort` / `readSort` helpers in `public/app.js`
    - `/api/sites` + `/api/regions` + `/api/entities` gained whitelisted
      `sort` + `dir` params (NULL values sink to the bottom; `id` / `x,y` tiebreaks)
@@ -42,11 +62,11 @@ companions. 11,977 figures / 56,694 events / 5,541 collections /
      (Region/Type/Events/Sites), Creatures (Name/Race/Role/Born/Died),
      Civilizations (Name/People/Known members/Conflicts — default pop desc)
 
-3. **Figures tab sorting** (`68e27e8`, `1a10388`)
+4. **Figures tab sorting** (`68e27e8`, `1a10388`)
    - Same click-to-sort mechanism, server-side over the whole filtered set
    - "People" column label renamed to **Race**
 
-4. **Enrichment prompt on upload** (pushed earlier)
+5. **Enrichment prompt on upload** (pushed earlier)
    - `legends.xml` is the primary import; after it finishes the launcher shows
      a "✦ Enrich" panel with four file slots (`legends_plus.xml`,
      `world_map.csv`, `world_sites_and_pops.txt`, `world_history.txt`)
@@ -58,7 +78,7 @@ companions. 11,977 figures / 56,694 events / 5,541 collections /
      current world; enriched worlds get a ✦ chip on the launcher card
    - Endpoint: `POST /api/world/<id>/companion?kind=plus|map|pops|history`
 
-5. **Standard-format import fixed**
+6. **Standard-format import fixed**
    - Root cause of the `ParseError`: DF's CP437 standard export embeds **raw
      color control bytes** (`0x10`–`0x1A`) inside strings — illegal XML.
      Fix: strip XML-illegal control chars after decode, before parsing
@@ -68,7 +88,7 @@ companions. 11,977 figures / 56,694 events / 5,541 collections /
    - `CIVILIZED_LC`: civilized flag comparison was case-broken for expanded
      (lowercase) races — always false; fixed
 
-6. **Delete world** — `DELETE /api/world/<id>` (id-validated, closes cached
+7. **Delete world** — `DELETE /api/world/<id>` (id-validated, closes cached
    handle, unlinks `.db` + WAL/SHM) + ✕ button with two-step inline confirm
    ("Sure?", 3 s revert); deleting the current world clears `legends.world`
 
@@ -86,7 +106,7 @@ companions. 11,977 figures / 56,694 events / 5,541 collections /
   `-2`, `-3`… suffixes. Importer runs as a fresh `python3` subprocess, so
   importer-only edits need no server restart; `server.js` edits do
   (`node --experimental-sqlite server.js 8788`).
-- Cache-busters in `public/index.html` are at **`?v=9`** — bump on every
+- Cache-busters in `public/index.html` are at **`?v=13`** — bump on every
   frontend change.
 - GitHub web-UI edits happen: the README was trimmed remotely once
   (`c04ae83`, 104 lines removed). Rebase onto remote changes and keep the
@@ -102,6 +122,10 @@ companions. 11,977 figures / 56,694 events / 5,541 collections /
   paints 16,641 tiles, rivers, peaks; chronicle decodes CP437 accents
 - Sort clicks on Figures / Creatures / Regions / Sites / Civilizations (asc →
   desc, arrows, active highlight, URL state, filters preserved)
+- Realtime search: live results as typed, grouped by kind + substring
+  highlight, ↑/↓/Enter/Esc, `/` focuses+selects, "No matches" state; click
+  closes and STAYS closed (stale-fetch guard); peak/construction hit →
+  `#/map?focus=x,y` gold ring (pixel-verified)
 - Delete world incl. currently-selected edge case; traversal guard
 - Idempotency: re-running `merge_plus` changes no counts
 

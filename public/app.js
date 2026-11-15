@@ -17,8 +17,8 @@ function apiUrl(u) {
   return u;
 }
 
-async function getJSON(url) {
-  const r = await fetch(API + apiUrl(url));
+async function getJSON(url, opts = {}) {
+  const r = await fetch(API + apiUrl(url), opts);
   if (!r.ok) {
     const err = (await r.json().catch(() => ({}))).error || String(r.status);
     // world vanished (deleted since selection) → fall back to the picker
@@ -324,9 +324,9 @@ route('/overview', async () => {
 });
 
 // ---- map
-route('/map', async () => {
+route('/map', async (params, url) => {
   const m = await getJSON('/api/map');
-  if (m.compact) return drawBiomeMap(m);
+  if (m.compact) return drawBiomeMap(m, url.searchParams.get('focus'), url.searchParams.get('n'));
   const regions = await getJSON('/api/regions');
   const byId = Object.fromEntries(regions.map(r => [r.id, r]));
   content.innerHTML = `
@@ -404,7 +404,7 @@ function elevColor(e) {
 }
 const isWater = b => /Ocean|Sea|Lake|Pool|River|Magma/.test(BIOME_NAMES[b] || '');
 
-function drawBiomeMap(m) {
+function drawBiomeMap(m, focus, fname) {
   const { w, h } = m.size;
   const regionById = Object.fromEntries(m.regions.map(r => [r.id, r]));
   const grid = new Int32Array(w * h).fill(-1);
@@ -541,6 +541,25 @@ function drawBiomeMap(m) {
   }
 
   paint();
+  if (focus) {
+    const [fx, fy] = String(focus).split(',').map(Number);
+    if (Number.isFinite(fx) && Number.isFinite(fy) && fx >= 0 && fy >= 0 && fx < w && fy < h) {
+      const cx = (fx + .5) * tile, cy = (fy + .5) * tile, r = Math.max(9, tile * 1.6);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = '#e0b04f';
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+      if (fname) {
+        ctx.font = '600 12px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        const tw = ctx.measureText(fname).width, ty = cy - r - 5;
+        ctx.fillStyle = 'rgba(0,0,0,.6)';
+        ctx.fillRect(cx - tw / 2 - 5, ty - 12, tw + 10, 17);
+        ctx.fillStyle = '#e0b04f';
+        ctx.fillText(fname, cx, ty + 1);
+      }
+    }
+  }
   $('#mapmodes').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'toggleRegions') {
@@ -1219,25 +1238,117 @@ async function render() {
 
 window.addEventListener('hashchange', render);
 
-// search bar
-let searchTimer;
-$('#search').addEventListener('input', e => {
+// search bar — realtime type-ahead over names (figures, sites, regions, civs, …)
+const searchInput = $('#search'), resultsBox = $('#results');
+const KIND_FRAG = { figure: 'figures', site: 'sites', region: 'regions', civ: 'civs', artifact: 'artifacts', collection: 'wars', work: 'library' };
+const KIND_ORDER = ['figure', 'site', 'region', 'civ', 'artifact', 'peak', 'construction', 'collection', 'work'];
+const KIND_NAME = { figure: 'Figures', site: 'Sites', region: 'Regions', civ: 'Civilizations', artifact: 'Artifacts', peak: 'Peaks', construction: 'Constructions', collection: 'Wars & Stories', work: 'Works' };
+let searchTimer, searchGen = 0, searchAbort = null, searchOpts = [], searchSel = -1;
+
+// highlight the matched substring (case-insensitive literal) in the label
+function hl(text, q) {
+  const t = String(text ?? '');
+  const i = t.toLowerCase().indexOf(q.toLowerCase());
+  if (i < 0) return esc(t);
+  return esc(t.slice(0, i)) + '<mark>' + esc(t.slice(i, i + q.length)) + '</mark>' + esc(t.slice(i + q.length));
+}
+
+function searchHref(r) {
+  if (r.kind === 'peak' || r.kind === 'construction')
+    return `#/map?focus=${r.x},${r.y}&n=${encodeURIComponent(r.label)}`;
+  return `#/${KIND_FRAG[r.kind]}/${r.id}`;
+}
+
+function closeSearch() {
+  searchGen++;                       // invalidate any in-flight request
+  if (searchAbort) { searchAbort.abort(); searchAbort = null; }
   clearTimeout(searchTimer);
-  const q = e.target.value.trim();
-  if (!q) { $('#results').classList.remove('open'); return; }
-  searchTimer = setTimeout(async () => {
-    const d = await getJSON('/api/search?q=' + encodeURIComponent(q));
-    const box = $('#results');
-    if (!d.results.length) { box.classList.remove('open'); return; }
-    box.innerHTML = d.results.map(r => {
-      const frag = { figure: 'figures', site: 'sites', region: 'regions', civ: 'civs', artifact: 'artifacts', collection: 'wars', work: 'library' }[r.kind];
-      return `<div class="row" onclick="location.hash='#/${frag}/${r.id}';document.getElementById('results').classList.remove('open')">
-        <span>${esc(r.label)}</span><span class="kind">${esc(r.kind)}</span></div>`;
-    }).join('');
-    box.classList.add('open');
-  }, 180);
+  searchOpts = []; searchSel = -1;
+  resultsBox.classList.remove('open');
+  resultsBox.innerHTML = '';
+  searchInput.setAttribute('aria-expanded', 'false');
+}
+
+function renderResults(q, results) {
+  searchOpts = []; searchSel = -1;
+  if (!results.length) {
+    resultsBox.innerHTML = `<div class="row sr-empty">No matches for “${esc(q)}”</div>`;
+    resultsBox.classList.add('open');
+    searchInput.setAttribute('aria-expanded', 'true');
+    return;
+  }
+  const groups = new Map();
+  for (const r of results) {
+    if (!groups.has(r.kind)) groups.set(r.kind, []);
+    groups.get(r.kind).push(r);
+  }
+  let html = '';
+  for (const kind of [...KIND_ORDER, ...groups.keys()].filter((k, i, a) => groups.has(k) && a.indexOf(k) === i)) {
+    html += `<div class="sr-group">${esc(KIND_NAME[kind] || kind)}</div>`;
+    for (const r of groups.get(kind)) {
+      const idx = searchOpts.length;
+      searchOpts.push(r);
+      html += `<div class="row" role="option" id="sr-opt-${idx}" data-idx="${idx}" aria-selected="false">
+        <span>${hl(r.label, q)}</span><span class="kind">${esc(r.kind)}</span></div>`;
+    }
+  }
+  resultsBox.innerHTML = html;
+  resultsBox.classList.add('open');
+  searchInput.setAttribute('aria-expanded', 'true');
+}
+
+function searchMove(d) {
+  if (!searchOpts.length) return;
+  searchSel = (searchSel + d + searchOpts.length) % searchOpts.length;
+  for (const el of resultsBox.querySelectorAll('[data-idx]')) {
+    const on = +el.dataset.idx === searchSel;
+    el.classList.toggle('active', on);
+    el.setAttribute('aria-selected', String(on));
+  }
+  resultsBox.querySelectorAll('[data-idx]')[searchSel]?.scrollIntoView({ block: 'nearest' });
+}
+
+function searchGo(r) {
+  closeSearch();
+  searchInput.blur();
+  location.hash = searchHref(r);
+}
+
+searchInput.addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  const q = searchInput.value.trim();
+  if (!q) { closeSearch(); return; }
+  searchTimer = setTimeout(() => {
+    if (searchAbort) searchAbort.abort();
+    searchAbort = new AbortController();
+    const gen = ++searchGen;
+    getJSON('/api/search?q=' + encodeURIComponent(q), { signal: searchAbort.signal })
+      .then(d => { if (gen === searchGen && searchInput.value.trim() === q) renderResults(q, d.results); })
+      .catch(() => { /* aborted or network blip — next keystroke retries */ });
+  }, 140);
 });
-document.addEventListener('click', e => { if (!e.target.closest('#searchwrap')) $('#results').classList.remove('open'); });
+
+searchInput.addEventListener('keydown', e => {
+  if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && resultsBox.classList.contains('open')) {
+    e.preventDefault();
+    searchMove(e.key === 'ArrowDown' ? 1 : -1);
+  } else if (e.key === 'Enter' && resultsBox.classList.contains('open') && searchOpts.length) {
+    e.preventDefault();
+    searchGo(searchOpts[Math.max(searchSel, 0)]);
+  } else if (e.key === 'Escape') {
+    closeSearch();
+  }
+});
+
+resultsBox.addEventListener('mousedown', e => {
+  const row = e.target.closest('[data-idx]');
+  if (row) { e.preventDefault(); searchGo(searchOpts[+row.dataset.idx]); }
+});
+document.addEventListener('click', e => { if (!e.target.closest('#searchwrap')) closeSearch(); });
+document.addEventListener('keydown', e => {
+  const tag = document.activeElement?.tagName || '';
+  if (e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) { e.preventDefault(); searchInput.focus(); searchInput.select(); }
+});
 
 // ---------------------------------------------------------------- world picker
 
