@@ -1,6 +1,6 @@
 # Progress — Legends Explorer
 
-Last updated: 2026-11-12
+Last updated: 2026-11-15
 
 ## What this is
 
@@ -21,14 +21,15 @@ companions. 11,977 figures / 56,694 events / 5,541 collections /
 
 ## Recent work (newest first)
 
-1. **Sortable column headers on Sites, Regions, Creatures** (`ae8c4b1`)
+1. **Sortable column headers on Sites, Regions, Creatures, Civilizations** (`ae8c4b1`, civs 2026-11-15)
    - Shared `srtTh` / `bindSort` / `readSort` helpers in `public/app.js`
-   - `/api/sites` + `/api/regions` gained whitelisted `sort` + `dir` params
-     (NULL values sink to the bottom; `id` / `x,y` tiebreaks)
+   - `/api/sites` + `/api/regions` + `/api/entities` gained whitelisted
+     `sort` + `dir` params (NULL values sink to the bottom; `id` / `x,y` tiebreaks)
    - Creatures tab reuses the figures sort
    - Sort state lives in the URL hash → survives reload and composes with filters
    - Columns: Sites (Site/Type/Owner/People/Tile/Events), Regions
-     (Region/Type/Events/Sites), Creatures (Name/Race/Role/Born/Died)
+     (Region/Type/Events/Sites), Creatures (Name/Race/Role/Born/Died),
+     Civilizations (Name/People/Known members/Conflicts — default pop desc)
 
 2. **Figures tab sorting** (`68e27e8`, `1a10388`)
    - Same click-to-sort mechanism, server-side over the whole filtered set
@@ -88,15 +89,15 @@ companions. 11,977 figures / 56,694 events / 5,541 collections /
 - Standard XML upload → import → enrichment prompt → all 4 slots → enter world
 - Enriched figure page shows IDENTITIES / OFFICES / POSITIONS; biome map
   paints 16,641 tiles, rivers, peaks; chronicle decodes CP437 accents
-- Sort clicks on Figures / Creatures / Regions / Sites (asc → desc, arrows,
-  active highlight, URL state, filters preserved)
+- Sort clicks on Figures / Creatures / Regions / Sites / Civilizations (asc →
+  desc, arrows, active highlight, URL state, filters preserved)
 - Delete world incl. currently-selected edge case; traversal guard
 - Idempotency: re-running `merge_plus` changes no counts
 
 ## Open / possible next steps
 
 - Nothing broken or outstanding. Natural candidates if wanted:
-  - Sortable headers on remaining list tabs (Civilizations, Wars, Artifacts, Library)
+  - Sortable headers on remaining list tabs (Wars, Artifacts, Library)
   - Pagination controls on Figures (currently first 300/500 of a filtered set)
   - CI or a smoke-test script that imports `samples/` and hits the API
   - A `LICENSE` file if the repo ever goes public

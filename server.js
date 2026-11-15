@@ -273,11 +273,24 @@ const routes = {
              elev, tiles: one('SELECT COUNT(*) AS c FROM region_tiles WHERE region_id=?', p.id).c };
   },
 
-  'GET /api/entities': () => q(`
+  'GET /api/entities': (p, url) => {
+    const SORTS = {
+      name: 'e.name COLLATE NOCASE',
+      people: 'COALESCE(e.race_display, e.race) COLLATE NOCASE',
+      population: 'e.population',
+      involvements: 'involvements',
+    };
+    const sortKey = SORTS[url.searchParams.get('sort')] || null;
+    const dir = url.searchParams.get('dir') === 'desc' ? 'DESC' : 'ASC';
+    const order = sortKey
+      ? `ORDER BY ${sortKey} IS NULL, ${sortKey} ${dir}, e.id ${dir}`
+      : 'ORDER BY population DESC, e.id';
+    return q(`
     SELECT e.id,e.name,e.race,e.race_display AS raceDisplay,e.population,
       (SELECT COUNT(*) FROM event_collections c
         JOIN collection_civs cc ON cc.collection_id=c.id WHERE cc.entity_id=e.id) AS involvements
-    FROM entities e ORDER BY population DESC, e.id`),
+    FROM entities e ${order}`);
+  },
 
   'GET /api/entities/:id': (p) => {
     const ent = one('SELECT id,name,race,race_display AS raceDisplay,population FROM entities WHERE id=?', p.id);

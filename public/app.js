@@ -947,17 +947,20 @@ function drawTree(t) {
 }
 
 // ---- civilizations
-route('/civs', async () => {
-  const civs = await getJSON('/api/entities');
+route('/civs', async (params, url) => {
+  const { sort, dir } = readSort(url);
+  const civs = await getJSON(`/api/entities?sort=${encodeURIComponent(sort)}&dir=${dir}`);
+  const CIV_COLS = [['name', 'Name'], ['people', 'People'], ['population', 'Known members'], ['involvements', 'Conflicts']];
   content.innerHTML = `
     <h2>Civilizations &amp; Peoples</h2>
-    <div class="sub">Named groups — from great civic powers to kobold bands and necromancer realms.</div>
-    <table class="list"><thead><tr><th>Name</th><th>People</th><th>Known members</th><th>Conflicts</th></tr></thead><tbody>
+    <div class="sub">Named groups — from great civic powers to kobold bands and necromancer realms. Click a column header to sort.</div>
+    <table class="list"><thead><tr>${CIV_COLS.map(([k, l]) => srtTh(l, k, { sort, dir })).join('')}</tr></thead><tbody>
     ${civs.map(c => `<tr class="click" onclick="location.hash='#/civs/${c.id}'">
       <td><b>${esc(c.name || `unnamed group #${c.id}`)}</b></td>
       <td>${c.race ? raceChip(c.race, c.raceDisplay) : '<span class="muted">unknown</span>'}</td>
       <td class="mono">${c.population || 0}</td>
       <td class="mono">${c.involvements || 0}</td></tr>`).join('')}</tbody></table>`;
+  bindSort(sort, dir, '#/civs', {});
 });
 
 route('/civs/:id', async ([id]) => {
