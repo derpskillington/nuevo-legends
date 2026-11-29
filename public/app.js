@@ -852,7 +852,7 @@ route('/figures/:id/tree', async ([id]) => {
   content.innerHTML = `
     <a class="back" href="#/figures/${id}">← ${esc(figName(id))}</a>
     <h2>Family tree of ${esc(figName(id))}</h2>
-    <div class="sub">Solid lines: parent → child. Dashed red: marriage/partnership. Click any node to re-root the tree.</div>
+    <div class="sub">Solid lines: parent → child. Dashed red: marriage/partnership. Click a node — or use <span class="kbd">←</span><span class="kbd">↑</span><span class="kbd">→</span><span class="kbd">↓</span> to move through the tree and <span class="kbd">Enter</span> to re-root on the selected figure.</div>
     <div id="treewrap"></div>`;
   drawTree(t);
 });
@@ -919,13 +919,16 @@ function drawTree(t) {
   }
 
   const W = 160, H = 46, GX = 18, GY = 78;
-  const pos = new Map();
+  // group ids by generation, ordered left→right — reused for layout and arrow-key navigation
+  const byLevel = new Map();
   for (const id of nodes.keys()) {
     const L = level.get(id);
-    const inLv = [...nodes.keys()].filter(n2 => level.get(n2) === L).sort((a, b) => order.get(a) - order.get(b));
-    const i = inLv.indexOf(id);
-    pos.set(id, { x: i * (W + GX), y: L * (H + GY) });
+    if (!byLevel.has(L)) byLevel.set(L, []);
+    byLevel.get(L).push(id);
   }
+  for (const arr of byLevel.values()) arr.sort((a, b) => order.get(a) - order.get(b));
+  const pos = new Map();
+  for (const [L, arr] of byLevel) arr.forEach((id, i) => pos.set(id, { x: i * (W + GX), y: L * (H + GY) }));
   const xs = [...pos.values()].map(p => p.x);
   const ys = [...pos.values()].map(p => p.y);
   const minX = Math.min(...xs), maxX = Math.max(...xs);
@@ -943,7 +946,7 @@ function drawTree(t) {
     const fill = focus ? '#2a2412' : (n.civilized ? '#182230' : '#241820');
     const stroke = focus ? 'var(--accent)' : (RACE_COLORS[n.race] || 'var(--border)');
     const life = n.deathYear == null ? '' : `†${n.deathYear}`;
-    return `<g class="tnode ${sexCls(n)} ${focus ? 'focus' : ''}" onclick="location.hash='#/figures/${n.id}/tree'">
+    return `<g class="tnode ${sexCls(n)} ${focus ? 'focus' : ''}" data-id="${n.id}" onclick="location.hash='#/figures/${n.id}/tree'">
       <rect x="${x}" y="${y}" width="${W}" height="${H}" fill="${fill}" stroke="${stroke}"></rect>
       <text class="name" x="${x + 10}" y="${y + 19}">${esc(n.name.length > 22 ? n.name.slice(0, 21) + '…' : n.name)}</text>
       <text class="meta" x="${x + 10}" y="${y + 34}">${n.sex === 'F' ? '♀' : '♂'} b.${n.birthYear ?? '?'}${life ? ' ' + life : ''} ${n.civilized ? '' : '· wild'}</text>
@@ -966,10 +969,61 @@ function drawTree(t) {
 
   const wrap = $('#treewrap');
   wrap.innerHTML = `<svg id="tree" width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}">${edgeSvg}${spouseSvg}${nodeSvg}</svg>`;
+  wrap.tabIndex = 0;
+  wrap.setAttribute('role', 'application');
+  wrap.setAttribute('aria-label', 'Family tree. Use arrow keys to move between figures, Enter to re-root on the selected figure.');
+
+  // keyboard cursor: starts on the focused figure, traverses the tree in all four directions
+  let selId = nodes.has(t.focus) ? t.focus : [...nodes.keys()][0];
+  const paintSel = () => {
+    for (const g of wrap.querySelectorAll('.tnode.sel')) g.classList.remove('sel');
+    wrap.querySelector(`.tnode[data-id="${selId}"]`)?.classList.add('sel');
+  };
+  const reveal = id => {
+    const { x, y } = el(id), pad = 24;
+    if (x < wrap.scrollLeft + pad) wrap.scrollLeft = x - pad;
+    else if (x + W > wrap.scrollLeft + wrap.clientWidth - pad) wrap.scrollLeft = x + W - wrap.clientWidth + pad;
+    if (y < wrap.scrollTop + pad) wrap.scrollTop = y - pad;
+    else if (y + H > wrap.scrollTop + wrap.clientHeight - pad) wrap.scrollTop = y + H - wrap.clientHeight + pad;
+  };
+  const closestX = (ids, x) => ids.reduce((best, id) => {
+    const d = Math.abs(el(id).x - x), bd = Math.abs(el(best).x - x);
+    return d < bd || (d === bd && (order.get(id) ?? 999) < (order.get(best) ?? 999)) ? id : best;
+  });
+  // ←/→ walk the same generation; ↑/↓ step a generation, preferring a real parent/child and
+  // falling back to the nearest figure horizontally so the cursor never dead-ends
+  const move = (id, dx, dy) => {
+    const L = level.get(id);
+    if (dy === 0) {
+      const arr = byLevel.get(L) || [], i = arr.indexOf(id), ni = i + dx;
+      return i >= 0 && ni >= 0 && ni < arr.length ? arr[ni] : id;
+    }
+    const arr = byLevel.get(L + dy);
+    if (!arr || !arr.length) return id;
+    const kin = [...(dy < 0 ? parentOf.get(id) || [] : childrenOf.get(id) || [])].filter(k => level.get(k) === L + dy);
+    return closestX(kin.length ? kin : arr, el(id).x);
+  };
+  wrap.addEventListener('keydown', e => {
+    const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (dir) {
+      e.preventDefault();
+      const nid = move(selId, dir[0], dir[1]);
+      if (nid !== selId) { selId = nid; paintSel(); reveal(nid); }
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      location.hash = `#/figures/${selId}/tree`;
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      selId = nodes.has(t.focus) ? t.focus : selId; paintSel(); reveal(selId);
+    }
+  });
+
   // centre the focused figure so ancestors above and descendants below are reachable
   const fc = el(t.focus);
   wrap.scrollLeft = Math.max(0, fc.x + W / 2 - wrap.clientWidth / 2);
   wrap.scrollTop = Math.max(0, fc.y + H / 2 - wrap.clientHeight / 2);
+  paintSel();
+  wrap.focus({ preventScroll: true });
 }
 
 // ---- civilizations
