@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# build-binary.sh — produce a single-file legends-explorer executable.
+# build-binary.sh — produce a single-file legends-tome executable.
 #
 # Usage: bash tools/build-binary.sh [output-dir]    (default: dist/)
 #
@@ -26,8 +26,8 @@ set -eu
 
 cd "$(dirname "$0")/.."
 OUT=${1:-dist}
-NAME=legends-explorer
-case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) NAME=legends-explorer.exe ;; esac
+NAME=legends-tome
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) NAME=legends-tome.exe ;; esac
 
 # ---- pick the build host -----------------------------------------------------
 if [ -z "${NODE_BIN:-}" ]; then

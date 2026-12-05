@@ -16,13 +16,13 @@ jobs:
         include:
           - os: macos-latest        # Apple Silicon
             node_arch: darwin-arm64
-            artifact: legends-explorer-macos-arm64
+            artifact: legends-tome-macos-arm64
           - os: ubuntu-latest
             node_arch: linux-x64
-            artifact: legends-explorer-linux-x64
+            artifact: legends-tome-linux-x64
           - os: windows-latest
             node_arch: win-x64
-            artifact: legends-explorer-windows-x64
+            artifact: legends-tome-windows-x64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -54,5 +54,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
-          path: dist/legends-explorer*
+          path: dist/legends-tome*
           if-no-files-found: error
