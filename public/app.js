@@ -711,7 +711,8 @@ route('/figures', async (params, url) => {
   const alive = url.searchParams.get('alive') || '';
   const sort = url.searchParams.get('sort') || '';
   const dir = url.searchParams.get('dir') === 'desc' ? 'desc' : 'asc';
-  const d = await getJSON(`/api/figures?civilized=1&race=${encodeURIComponent(race)}&q=${encodeURIComponent(q)}&alive=${alive}&sort=${encodeURIComponent(sort)}&dir=${dir}&limit=300`);
+  const base = `/api/figures?civilized=1&race=${encodeURIComponent(race)}&q=${encodeURIComponent(q)}&alive=${alive}&sort=${encodeURIComponent(sort)}&dir=${dir}`;
+  const d = await getJSON(`${base}&limit=300`);
   const races = (await getJSON('/api/world')).races.filter(r => ['DWARF', 'HUMAN', 'ELF', 'GOBLIN'].includes(r.race));
   content.innerHTML = `
     <h2>Historical Figures</h2>
@@ -731,6 +732,7 @@ route('/figures', async (params, url) => {
   $('#frace').addEventListener('change', reload);
   $('#falive').addEventListener('change', reload);
   bindSort(sort, dir, '#/figures', { civilized: '1', race, q, alive });
+  attachFigPager(base, 300, d.figures.length, d.total);
 });
 
 const FIG_COLS = [
@@ -767,16 +769,64 @@ function readSort(url) {
   };
 }
 
+function figRows(rows) {
+  return rows.map(f => `<tr class="click" onclick="location.hash='#/figures/${f.id}'">
+    <td>${f.sex === 'F' ? '♀' : f.sex === 'M' ? '♂' : '∗'} <b>${esc(f.name)}</b></td>
+    <td>${raceChip(f.race, f.raceDisplay)}</td>
+    <td class="muted">${esc(f.associatedType || '')}</td>
+    <td class="mono">${yearStr(f.birthYear)}</td>
+    <td class="mono">${f.deathYear == null ? '<span style="color:var(--success)">alive</span>' : f.deathYear}</td>
+  </tr>`).join('');
+}
+
 function figTable(rows, sortable) {
   if (!rows.length) return '<p class="muted">Nothing found.</p>';
   return `<table class="list"><thead><tr>${FIG_COLS.map(c => srtTh(c.label, c.key, sortable)).join('')}</tr></thead><tbody>
-    ${rows.map(f => `<tr class="click" onclick="location.hash='#/figures/${f.id}'">
-      <td>${f.sex === 'F' ? '♀' : f.sex === 'M' ? '♂' : '∗'} <b>${esc(f.name)}</b></td>
-      <td>${raceChip(f.race, f.raceDisplay)}</td>
-      <td class="muted">${esc(f.associatedType || '')}</td>
-      <td class="mono">${yearStr(f.birthYear)}</td>
-      <td class="mono">${f.deathYear == null ? '<span style="color:var(--success)">alive</span>' : f.deathYear}</td>
-    </tr>`).join('')}</tbody></table>`;
+    ${figRows(rows)}</tbody></table>`;
+}
+
+// Infinite "load more" for /api/figures-backed lists: a sentinel below the
+// table pulls the next page (limit/offset) whenever it scrolls into view,
+// so long lists never dead-end. `base` carries every filter/sort param;
+// `shown`/`total` come from the route's first page.
+let figPagerIO = null;
+function attachFigPager(base, pageSize, shown, total) {
+  if (figPagerIO) { figPagerIO.disconnect(); figPagerIO = null; }
+  if (total == null || shown >= total) return;
+  const tbody = content.querySelector('table.list tbody');
+  if (!tbody) return;
+  const foot = document.createElement('div');
+  foot.className = 'muted small';
+  foot.style.cssText = 'padding:14px 4px 22px;text-align:center';
+  foot.textContent = `Showing ${shown.toLocaleString()} of ${total.toLocaleString()} — keep scrolling for more`;
+  content.appendChild(foot);
+  let loading = false, done = false;
+  async function more() {
+    if (loading || done) return;
+    loading = true;
+    try {
+      for (;;) {
+        const d = await getJSON(`${base}&limit=${pageSize}&offset=${shown}`);
+        tbody.insertAdjacentHTML('beforeend', figRows(d.figures));
+        shown += d.figures.length;
+        if (!d.figures.length || shown >= d.total) {
+          done = true;
+          foot.textContent = `All ${d.total.toLocaleString()} shown`;
+          return;
+        }
+        foot.textContent = `Showing ${shown.toLocaleString()} of ${d.total.toLocaleString()} — keep scrolling for more`;
+        // sentinel still in view (tall viewport / fast load): pull again
+        if (foot.getBoundingClientRect().top >= window.innerHeight) return;
+      }
+    } catch (e) {
+      done = true;
+      foot.textContent = 'Could not load more: ' + (e && e.message || e);
+    } finally { loading = false; }
+  }
+  figPagerIO = new IntersectionObserver(
+    es => { if (es.some(e => e.isIntersecting)) more(); },
+    { root: document.getElementById('content'), rootMargin: '400px' });
+  figPagerIO.observe(foot);
 }
 
 // ---- figure detail
@@ -1079,6 +1129,7 @@ route('/regions', async (params, url) => {
   content.innerHTML = `
     <h2>Regions</h2>
     <div class="sub">The lands of the world, ordered by how loudly history happened in them. Click a column header to sort.</div>
+    <div class="toolbar"><span class="count">${rs.length} regions</span></div>
     <table class="list"><thead><tr>${REG_COLS.map(([k, l]) => srtTh(l, k, { sort, dir })).join('')}</tr></thead><tbody>
     ${rs.map(r => `<tr class="click" onclick="location.hash='#/regions/${r.id}'">
       <td><span class="sw" style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${regionColor(r.type)};margin-right:8px"></span><b>${esc(r.name)}</b></td>
@@ -1115,6 +1166,7 @@ route('/sites', async (params, url) => {
   content.innerHTML = `
     <h2>Sites</h2>
     <div class="sub">Fortresses, towns, caves and lairs — with owners and peoples where recorded. Click a column header to sort.</div>
+    <div class="toolbar"><span class="count">${ss.length} sites</span></div>
     <table class="list"><thead><tr>${SITE_COLS.map(([k, l]) => srtTh(l, k, { sort, dir })).join('')}</tr></thead><tbody>
     ${ss.map(s => `<tr class="click" onclick="location.hash='#/sites/${s.id}'">
       <td><b>${esc(s.name)}</b>${s.subname ? `<div class="small muted">${esc(s.subname)}</div>` : ''}</td>
@@ -1151,13 +1203,15 @@ route('/sites/:id', async ([id]) => {
 // ---- creatures
 route('/creatures', async (params, url) => {
   const { sort, dir } = readSort(url);
-  const d = await getJSON(`/api/figures?civilized=0&sort=${encodeURIComponent(sort)}&dir=${dir}&limit=500`);
+  const base = `/api/figures?civilized=0&sort=${encodeURIComponent(sort)}&dir=${dir}`;
+  const d = await getJSON(`${base}&limit=500`);
   content.innerHTML = `
     <h2>Monsters, Beasts &amp; Dragons</h2>
     <div class="sub">Named creatures — night creatures, forgotten beasts, titans, werebeasts and the wild folk. Click a column header to sort.</div>
     <div class="toolbar"><span class="count">${d.total} creatures</span></div>
     ${figTable(d.figures, { sort, dir })}`;
   bindSort(sort, dir, '#/creatures', {});
+  attachFigPager(base, 500, d.figures.length, d.total);
 });
 
 // ---- wars / collections
