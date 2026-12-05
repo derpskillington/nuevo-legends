@@ -1,4 +1,4 @@
-# Legends Explorer
+# Legends Tome 
 
 Explore a Dwarf Fortress legends export: biome world map, family trees,
 civilizations, regions, sites, monsters, artifacts and the full event record —
