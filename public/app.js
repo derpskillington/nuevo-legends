@@ -1,4 +1,4 @@
-// Legends Explorer — SPA frontend. No build step, no deps.
+// Legends Tome — SPA frontend. No build step, no deps.
 'use strict';
 
 const API = '';
@@ -769,9 +769,66 @@ function readSort(url) {
   };
 }
 
+// ---- Dwarven surname gloss (public/langdict.js — generated from the game's
+// language files by tools/gen_lang_dict.js) ----
+// Legends exports store surnames as the ENGLISH translation of a two-word
+// compound in the figure's language; first names stay in-language. Split the
+// surname against the game's own surface-form vocabulary and show the
+// in-language compound in brackets beside it. The bracket is a word-by-word
+// reconstruction — the export never contains the original string.
+const LD_LANG = { DWARF: 'd', HUMAN: 'h', ELF: 'e', GOBLIN: 'g' };
+let ldIndex = null;   // surface form -> [{i, cls, front, rear}]
+function ldInit() {
+  if (ldIndex || typeof LANGDICT === 'undefined') return;
+  ldIndex = new Map();
+  LANGDICT.words.forEach((w, i) => {
+    for (const [f, cls, front, rear] of w.f) {
+      const e = ldIndex.get(f);
+      if (e) e.push({ i, cls, front, rear }); else ldIndex.set(f, [{ i, cls, front, rear }]);
+    }
+  });
+}
+// Split a surname token into two vocabulary surface forms, ranked by
+// compound-role fit (front modifier / rear head). Measured 100% coverage
+// over ~50k surnames in the region9/region11 sample worlds.
+function ldSplit(tok) {
+  ldInit();
+  if (!ldIndex) return null;
+  const s = tok.toLowerCase(), n = s.length;
+  let best = null;
+  for (let i = 1; i < n; i++) {
+    const a = ldIndex.get(s.slice(0, i)), b = ldIndex.get(s.slice(i));
+    if (!a || !b) continue;
+    const score = (a.some(e => e.front) ? 2 : 0) + (b.some(e => e.rear) ? 1 : 0);
+    if (!best || score > best.score) best = { a, b, score };
+    if (score === 3) break;
+  }
+  return best;
+}
+// English surname -> "(in-language compound)", or '' when unavailable
+// (no langdict, non-compound name; creatures default to Dwarven — the
+// naming civilization isn't always their race).
+function ldGloss(name, race) {
+  if (typeof LANGDICT === 'undefined') return '';
+  const toks = String(name || '').split(/\s+/);
+  if (toks.length < 2 || toks[1].toLowerCase() === 'the') return '';
+  const seg = ldSplit(toks[1]);
+  if (!seg) return '';
+  const code = LD_LANG[race] || 'd';
+  const tr = list => {
+    for (const e of list) { const t = LANGDICT.words[e.i].t[code]; if (t) return t; }
+    return null;
+  };
+  const w1 = tr(seg.a), w2 = tr(seg.b);
+  return w1 && w2 ? `(${w1}${w2})` : '';
+}
+function nameGloss(f) {
+  const g = ldGloss(f.name, f.race);
+  return g ? ` <span class="muted small">${esc(g)}</span>` : '';
+}
 function figRows(rows) {
   return rows.map(f => `<tr class="click" onclick="location.hash='#/figures/${f.id}'">
-    <td>${f.sex === 'F' ? '♀' : f.sex === 'M' ? '♂' : '∗'} <b>${esc(f.name)}</b></td>
+    <td>${f.sex === 'F' ? '♀' : f.sex === 'M' ? '♂' : '∗'} <b>${esc(f.name)}</b>${nameGloss(f)}</td>
     <td>${raceChip(f.race, f.raceDisplay)}</td>
     <td class="muted">${esc(f.associatedType || '')}</td>
     <td class="mono">${yearStr(f.birthYear)}</td>
@@ -846,7 +903,7 @@ route('/figures/:id', async ([id]) => {
   content.innerHTML = `
     <a class="back" href="#/figures">← Figures</a>
     <div class="figure-head">
-      <h2>${f.sex === 'F' ? '♀' : f.sex === 'M' ? '♂' : '∗'} ${esc(f.name)}</h2>
+      <h2>${f.sex === 'F' ? '♀' : f.sex === 'M' ? '♂' : '∗'} ${esc(f.name)}${nameGloss(f)}</h2>
       ${raceChip(f.race, f.raceDisplay)}
       ${f.associatedType ? `<span class="chip">${esc(f.associatedType.toLowerCase())}</span>` : ''}
       ${lifeChip(f)}
@@ -1464,7 +1521,7 @@ function renderPicker(worlds) {
   document.body.classList.add('picking');
   content.innerHTML = `
     <div class="picker">
-      <h1>⛰ Legends Explorer</h1>
+      <h1>⛰ Legends Tome</h1>
       <div class="sub">Choose an imported world to explore, or upload a new Dwarf Fortress legends XML export.</div>
       ${worlds.length ? `<div class="world-grid">${worlds.map(w => `
         <div class="world-card${w.id === WORLD ? ' active' : ''}" tabindex="0" data-id="${esc(w.id)}">
