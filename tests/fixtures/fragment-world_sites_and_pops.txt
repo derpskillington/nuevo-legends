@@ -1,0 +1,2000 @@
+Civilized World Population
+
+	39573 olm men
+	38428 cave fish men
+	37867 cave swallow men
+	36993 rodent men
+	36960 antmen
+	36721 bat men
+	36605 amphibian men
+	30954 reptile men
+	30752 serpent men
+	15108 goblins
+	11604 humans
+	8765 elves
+	4151 dwarves
+	1267 kobolds
+
+Sites
+
+1: Romonomar, Commonabyss
+	479 cave spiders
+	330 bats
+	5 naked mole dogs
+2: Agsethshedim, Acheshadow
+	419 cave swallows
+	5 troglodytes
+3: Ririliméfaÿo, The Wispy Hell
+	421 cave spiders
+	408 cave swallows
+	2 giant bats
+4: Umkostkol, Dashcrack
+	453 cave spiders
+	425 cave swallows
+	2 giant cave swallows
+5: Namovaomethu, Spyhollow
+	308 bats
+	308 cave spiders
+	5 elk birds
+6: Uklafensast Zokathon, Frothedscars the Exalted Simplicities
+	335 cave swallows
+	5 troglodytes
+7: Kánäs, The Taupe Cave
+	385 cave swallows
+	293 bats
+	5 helmet snakes
+8: Reloxut, Trenchshaft
+	335 bats
+	293 cave spiders
+	5 troglodytes
+9: Kansárek Shusug Lêrush, Tiredecho the Corruption of Wretches
+	494 bats
+	482 cave swallows
+	4 large rats
+10: Roshakul Agaisdi, Snakeshole the Prime Ice
+	399 cave spiders
+	3 giant moles
+11: Artobsárek Orstisttekkud, Combineechoed the Reclusive Picks
+Owner: Playnker, kobolds
+Parent Civ: Golotlolbin, kobolds
+	769 kobolds
+12: Bifiobi, The Stupid Shadow
+Owner: Shlafachobis, kobolds
+Parent Civ: Pukrugin, kobolds
+	39 kobolds
+13: Caretha Semabe, The Sewer of Wards
+	465 cave swallows
+	355 bats
+	5 dralthas
+14: Nunòre Aríle, The Cavern of Birds
+15: Oquohgalka Kul Gulgud, Mutedeep the Hole of Murdering
+	301 cave spiders
+	289 cave swallows
+	4 giant bats
+16: ífathaayanu, The Courageous Abysses
+	499 cave spiders
+	389 cave swallows
+	259 bats
+	5 naked mole dogs
+17: Otamurrïth Alûthngalák, Nosescar the Defective Abyss
+	470 cave swallows
+	398 bats
+	2 giant cave swallows
+18: Godumgor Othsal Semor, Mucuspit the Sewer of Uniting
+Owner: Shigidiglulmin, kobolds
+Parent Civ: Grolokofabin, kobolds
+	241 kobolds
+19: Urosakon, The Barricaded Shadows
+20: Xömloxesnust, Typhoonhollows
+	424 cave swallows
+	347 bats
+	3 giant bats
+21: Udistgor, The Pleated Pits
+	371 cave swallows
+	3 giant moles
+22: Mintutusan, Broilhearts
+	348 bats
+	283 cave swallows
+	5 elk birds
+23: Thiruriwami, Bluntscars
+	324 bats
+	324 cave spiders
+	5 naked mole dogs
+24: ìtdùnobot, Charmedcrack
+	427 cave swallows
+	381 bats
+	5 troglodytes
+25: Rushrulobot Asob Mes, Purplecracked the Board of Creatures
+	376 cave spiders
+	358 bats
+	261 cave swallows
+	5 troglodytes
+26: Cilicona, Worshiphole
+Owner: The Helpful Surprise, dwarves
+	39 goblins
+27: Omethuvafo, Hollowdour
+Owner: The Beetle of Saving, dwarves
+	41 goblins
+28: Esalaenira, Clashheart
+Owner: The Trails of Stalking, dwarves
+	12 goblins
+29: Conagaretho, Holecave
+Owner: The Teal Execution, dwarves
+	11 goblins
+30: Rathicèthutha, Murderedmined
+Owner: The Ambiguous Love, dwarves
+	10 goblins
+31: Avuzleshal, Minedmournful
+Owner: The Pimple of Wisdom, dwarves
+	10 goblins
+32: Carethaeniwa, Sewerliving
+Owner: The Silvery Labor, dwarves
+	9 goblins
+33: Sodortotsnost, Deepguarded
+Owner: The Metal of Treats, dwarves
+	12 goblins
+34: Aspâdlogu, Cavernfold
+Owner: The Bridle of Appearance, dwarves
+	10 goblins
+35: Osmatsnosstrosp, Heartclout
+Owner: The Calm Portents of Requiring, dwarves
+	11 goblins
+36: Cèthuthaeÿa, Mineheld
+Owner: The Cracked Convenience, dwarves
+	9 goblins
+37: Vumshartathtat, Gloomplunges
+Owner: The Bold Sinew, dwarves
+	10 goblins
+38: Acosimo, Coastechoed
+Owner: The Empty Clam, dwarves
+	4 goblins
+39: Ugoshbomrek, Hollowwhip
+Owner: The Apogee of Chirping, dwarves
+	3 goblins
+40: Aspâdädo, Cavernowl
+Owner: The Universes of Ticking, dwarves
+	3 goblins
+41: Kastarsárek, Blockecho
+Owner: The Carnality of Anguish, dwarves
+	4 goblins
+42: Olagened, Stilldepths
+Owner: The Grips of Allegiance, dwarves
+	3 goblins
+43: Fensastcolli, Scarredcurious
+Owner: The Fence of Treasuries, dwarves
+	4 goblins
+44: Dalzaturrïth, Matchscars
+Owner: The Umbral Lark, dwarves
+	4 goblins
+45: Kulurseto, Nightbeans
+Owner: The Feverish Decency, dwarves
+	4 goblins
+46: Usêkosmat, Esteemhearts
+Owner: The Craterous Chapel, dwarves
+	3 goblins
+47: Arosodor, Whiskerdeeps
+Owner: The Olive Bridle, dwarves
+	4 goblins
+48: Amisanene, Neoecho
+Owner: The Humid Fellowship, dwarves
+	3 goblins
+49: Onslospu, Gutteromen
+Owner: The Sinews of Stench, dwarves
+	4 goblins
+50: Gaspangogngo, Springmine
+Owner: The Stunt of Depressions, dwarves
+	3 goblins
+51: Labacuthabe, Raspdepths
+Owner: The Swallow of Fortunes, dwarves
+	4 goblins
+52: Rirosman, Smearedshadows
+Owner: The Sanctuary of Newts, dwarves
+	4 goblins
+53: Likotarak, Inkshaft
+Owner: The Tan Thorns, dwarves
+	4 goblins
+54: Fashvumshar, Parchedgloomy
+Owner: The Entrancing Euphoria, dwarves
+	3 goblins
+55: Afibièna, Stutterdeep
+Owner: The Strong Blames, dwarves
+	3 goblins
+56: Koralûth, Caverndefect
+Owner: The Dune of Trampling, dwarves
+	3 goblins
+57: Méfaÿoilu, Hellwebs
+Owner: The Nail of Letters, dwarves
+	4 goblins
+58: Obotrìthar, Crackedtrammels
+Owner: The Vermilion Ox, dwarves
+	3 goblins
+59: Abolawami, Trapscarred
+Owner: The Ill Twig, dwarves
+	3 goblins
+60: Salapanawona, Muddank
+Owner: The Container of Snakes, dwarves
+	3 goblins
+61: Casenafíra, Gripcracks
+Owner: The Purple Shins, dwarves
+	3 goblins
+62: Amamanthil, Danksummer
+Owner: The Coastal Stick, dwarves
+	3 goblins
+63: Gethoggez, Pastholes
+Owner: The Urn of Innocence, dwarves
+	4 goblins
+64: Fíraéÿome, Crackedsmear
+Owner: The Infamous Guilds, dwarves
+	3 goblins
+65: Cugofensast, Nadirscars
+Owner: The Honesty of Rims, dwarves
+	4 goblins
+66: Omethuthetifì, Hollowfroze
+Owner: The Wave of Oak, dwarves
+	3 goblins
+67: Ngogngozuspzeb, Minegreeds
+Owner: The Syrups of Confederacy, dwarves
+	3 goblins
+68: Engaloz, Raspedscar
+Owner: The Dull Cross, dwarves
+	3 goblins
+69: Imefíra, Onecracks
+Owner: The Coastal Stream, dwarves
+	4 goblins
+70: Añusedme, Flewmurk
+Owner: The Stale Lessons, dwarves
+	4 goblins
+71: Cèthuthaicaye, Minelucky
+Owner: The Treason of Crowns, dwarves
+	3 goblins
+72: Luslemarak, Puzzleshaft
+Owner: The Clutter of Spraying, dwarves
+	3 goblins
+73: Sledåsäb, Touchshaft
+Owner: The Robust Wasp, dwarves
+	3 goblins
+74: Kolstrasnu, Crackedtundras
+Owner: The Pots of Battle, dwarves
+	4 goblins
+75: Stustoslömod, Yorepit
+Owner: The Square Duties, dwarves
+	3 goblins
+76: Rakustsoloz, Tombsworshipped
+77: Ngebzounug, Dreadspread
+Owner: The Jackal of Dominating, goblins
+Parent Civ: The Least Wraith, goblins
+	4294 goblins
+78: Irneishas, Dipchance
+Owner: The Society of Playing, humans
+Parent Civ: The Unions of Depth, humans
+	78 humans
+	50 goblins
+	37 dwarves
+79: çòmeeniwa, Cherishedliving
+Owner: The Seals of Strength, dwarves
+Parent Civ: The Paints of Crowding, dwarves
+	109 elves
+80: Smuslaûsbu, Urgeevils
+Owner: The Menace of Fountains, goblins
+Parent Civ: The Midnight of Moths, goblins
+	61 goblins
+81: Icithaÿemi, Dippedbirth
+82: Vutramkib, Galenets
+Owner: The Earth of Faces, dwarves
+Parent Civ: The City of Clubs, dwarves
+	214 dwarves
+83: Poshikas, Marketcontrols
+Owner: Druber, kobolds
+	13 kobolds
+84: Uksossnexosp, Stolenearly
+Owner: The Tick of Finding, goblins
+Parent Civ: The Sculpted Immorality, goblins
+	2101 goblins
+85: Quemerukor, Glowwet
+Owner: The Velvety Society, humans
+Parent Civ: The Bright Nations, humans
+	546 humans
+86: Astebducim, Tellwork
+87: Cirethití, Fistleaps
+Owner: The Trustworthy Veneration, elves
+Parent Civ: The Ivy of Packs, elves
+	464 elves
+	46 skunk men
+88: ètilenìno, Daleglossed
+Owner: The Hawk of Rhythm, elves
+Parent Civ: The Twig of Trumpets, elves
+	165 elves
+89: Abpibo, Farmedmunched
+Owner: The Band of Doors, humans
+Parent Civ: The Rustic Kingdom, humans
+90: Strodnongob, Scorpionflickers
+Owner: The Midnight of Glorifying, goblins
+Parent Civ: The Wickedness of Allying, goblins
+	3532 goblins
+91: Koshid, Slaughterrock
+Owner: The Icy Swords, dwarves
+Parent Civ: The Unswerving Sack, dwarves
+	107 goblins
+	67 dwarves
+92: Imereólomi, Raincouncil
+Owner: The Escorted Pack, elves
+Parent Civ: The Influential Songs, elves
+	1239 elves
+93: Adkosoth, Sunspalace
+Owner: The Chants of Tormenting, goblins
+Parent Civ: The Scorching Terrors, goblins
+	37 goblins
+	24 dwarves
+	9 humans
+94: Nifihipom, Budhoisted
+Owner: The Grooved Society, humans
+Parent Civ: The Certain Nations, humans
+	85 humans
+	24 dwarves
+95: Tomuszalìs, Shovewarded
+Owner: The Glacial Crow, dwarves
+	25 Spirits of zon
+96: Zalìsusen, Wardedhelpful
+Owner: The Fool of Prophets, dwarves
+	25 Spirits of zon
+97: Apodujan, Nourishedbegins
+Owner: The Peaceful Shade, dwarves
+	25 dead Champions
+98: Thalicaraca, Brandedshells
+Owner: The Somber Lamentation, dwarves
+	25 Slayers of Nokim
+99: Salórathi, Ivymurdered
+Owner: The Adorable Seas, elves
+Parent Civ: The Influential Songs, elves
+	55 elves
+100: Meÿithène, Lilacrules
+Owner: The Saffron of Prophets, elves
+Parent Civ: The Twig of Trumpets, elves
+	44 elves
+101: Bardumkadol, Foughthatchets
+Owner: The Fell Cells, goblins
+	3 goblins
+102: Abpapena, Combinedglitters
+Owner: The Council of Twilight, humans
+Parent Civ: The Perfect Confederacies, humans
+	101 humans
+	57 dwarves
+	34 goblins
+103: Uzolmokez, Oilycage
+Owner: The Ponderous Tomb, dwarves
+Parent Civ: The Unswerving Sack, dwarves
+	10 dwarves
+104: Zomsaxo, Fiendcopper
+Owner: The Seducer of Clouts, goblins
+Parent Civ: The Sculpted Immorality, goblins
+	21 goblins
+105: Slonsnamoz, Griphatred
+106: Dolilapsong, Wanegoat
+Owner: The Fellowship of Dips, humans
+Parent Civ: The Bright Nations, humans
+107: Ngusluspödgôz, Terrorrat
+Owner: The Exalted Council, humans
+Parent Civ: The Perfect Confederacies, humans
+	10 goblins
+108: Fikodil, Glazedwords
+Owner: The Paddle of Tubes, dwarves
+Parent Civ: The City of Clubs, dwarves
+	17 dwarves
+109: Ablispibsa, Goldtangled
+Owner: The Coalition of Girdles, humans
+Parent Civ: The Unions of Depth, humans
+	128 humans
+110: Feralequeca, Wallstone
+Owner: The Silky Howl, elves
+Parent Civ: The Ivy of Packs, elves
+	54 elves
+111: Boriktekkud, Trenchpicks
+Owner: The Admired Canyon, dwarves
+Parent Civ: The Gem of Rocks, dwarves
+	46 dwarves
+112: Asthifuri, Trussedkissed
+Owner: The League of Organizing, humans
+Parent Civ: The Rustic Kingdom, humans
+	69 humans
+113: Omívadithi, Festiveproblem
+Owner: The Barricaded Hurricane, elves
+Parent Civ: The Ancient Root, elves
+	50 elves
+114: Theÿiseave, Wildnesswoods
+Owner: The Friendly Whip, dwarves
+Parent Civ: The Paints of Crowding, dwarves
+115: Kutsmobusluk, Menaceearths
+Owner: The Spider of Tentacles, goblins
+Parent Civ: The Wickedness of Allying, goblins
+	95 goblins
+116: Conisetduk, Roomhare
+Owner: The Coalition of Whisking, humans
+Parent Civ: The Certain Nations, humans
+	77 humans
+117: Samspiisdi, Spatterices
+Owner: The Chocolate Apples, humans
+	3 humans
+118: Kudouksos, Growlsteals
+Owner: The Bad Spiders, goblins
+Parent Civ: The Least Wraith, goblins
+	32 goblins
+119: Ngerxungsmunstu, Wickedlies
+Owner: The Untamed Society, humans
+Parent Civ: The Perfect Confederacies, humans
+	10 goblins
+120: Stosbûbnobde, Hatecry
+Owner: The Subordinate Sins, goblins
+Parent Civ: The Wickedness of Allying, goblins
+	38 goblins
+121: Aslanimu, Healerlaw
+Owner: The Squashed Patterns, humans
+	1 humans
+122: Duthaledëm, Worthkey
+Owner: The Contained Arrow, dwarves
+Parent Civ: The Paints of Crowding, dwarves
+	124 dwarves
+123: Alåthadil, Boltwall
+Owner: The Salve of Deifying, dwarves
+Parent Civ: The City of Clubs, dwarves
+	126 dwarves
+124: Besmarthimshur, Pulleypartner
+Owner: The Ferocious Post, dwarves
+Parent Civ: The Gem of Rocks, dwarves
+	54 dwarves
+125: Legonònul, Wandermirrors
+Owner: The Late Castle, dwarves
+Parent Civ: The Unswerving Sack, dwarves
+	100 dwarves
+126: Nozutûsbu, Notchedevil
+Owner: The League of Lunches, humans
+Parent Civ: The Perfect Confederacies, humans
+	15 goblins
+127: Ostrasmamxu, Leperseduce
+Owner: The Scourges of Perfecting, goblins
+	66 goblins
+128: Bisekubbul, Veiledvaults
+Owner: The Anguished Bodices, dwarves
+Parent Civ: The Paints of Crowding, dwarves
+	55 dwarves
+129: Senawieslome, Slipbeards
+Owner: The Balanced Cloisters, dwarves
+Parent Civ: The Paints of Crowding, dwarves
+	19 elves
+130: Thaliconibo, Brandcoasts
+Owner: The Dreamy Poet, elves
+Parent Civ: The Ivy of Packs, elves
+	45 elves
+131: Zonfikuk, Helmsfields
+Owner: The Goos of Immorality, goblins
+	14 goblins
+132: Therlethiden, Snakepaddles
+Owner: The Metal of Balls, dwarves
+Parent Civ: The Delightful Dyes, dwarves
+	57 dwarves
+133: Romimiaçèya, Fordstilled
+Owner: The Raven of Competitions, elves
+Parent Civ: The Ancient Root, elves
+	68 elves
+134: Bemehele, Ivorypale
+Owner: The Garish Cudgel Coalition, humans
+Parent Civ: The Rustic Kingdom, humans
+	1790 humans
+	19 serpent men
+	2 goblins
+135: Emmôklo, Jackalached
+Owner: The Hate of Ruthlessness, goblins
+Parent Civ: The Least Wraith, goblins
+	70 goblins
+136: Utesxud, Spiderslits
+Owner: The Ruthlessness of Gold, goblins
+Parent Civ: The Sculpted Immorality, goblins
+	25 goblins
+137: Azzinònul, Lividmirrors
+Owner: The Vigorous Bolts, dwarves
+Parent Civ: The City of Clubs, dwarves
+	117 dwarves
+138: Irkaipan, Galesmoke
+Owner: The Council of Ale, humans
+Parent Civ: The Unions of Depth, humans
+	119 humans
+139: Cethirethace, Raptordimpled
+Owner: The Harmonious Blaze, elves
+Parent Civ: The Influential Songs, elves
+	67 elves
+140: Bathrubortu, Shoverhythmic
+Owner: The Society of Sects, humans
+Parent Civ: The Bright Nations, humans
+	59 humans
+141: Isonmeng, Planlashes
+Owner: The Considerate Handle, dwarves
+Parent Civ: The Gem of Rocks, dwarves
+	38 dwarves
+142: îtonoslan, Hallwind
+Owner: The Mechanical Armory, dwarves
+Parent Civ: The Paints of Crowding, dwarves
+	32 dwarves
+143: Lothenaamu, Princesscreature
+Owner: The Hides of Wringing, elves
+Parent Civ: The Twig of Trumpets, elves
+	17 elves
+144: Nitherere, Whiskerwheel
+Owner: The Angelic Mirrors, dwarves
+Parent Civ: The Paints of Crowding, dwarves
+	10 elves
+145: Ingishdastot, Bodicesword
+Owner: The Swift Tongues, humans
+	8 humans
+146: Idekònul, Brainmirrors
+Owner: The Lash of Passions, dwarves
+Parent Civ: The Delightful Dyes, dwarves
+147: Coslañod, Ferryanguish
+Owner: The Absolute Group, humans
+Parent Civ: The Rustic Kingdom, humans
+	54 humans
+148: Seslethalo, Elbowscale
+Owner: The Squashed Group, humans
+Parent Civ: The Perfect Confederacies, humans
+	25 humans
+149: Eriÿatape, Hailsubmerges
+Owner: The Sienna Style, elves
+Parent Civ: The Influential Songs, elves
+150: Mistêmadril, Portalweavers
+Owner: The Hall of Weavers, dwarves
+Parent Civ: The Unswerving Sack, dwarves
+	91 dwarves
+151: Libaevala, Greenqueen
+Owner: The Raw Staff Birds, elves
+Parent Civ: The Ivy of Packs, elves
+	22 elves
+152: Lonucim, Datednames
+Owner: The Fellowship of Elevating, humans
+Parent Civ: The Perfect Confederacies, humans
+	62 humans
+153: Erenicaraca, Brainshells
+Owner: The Obscure Amethyst, elves
+Parent Civ: The Ancient Root, elves
+	36 elves
+154: Tameducaf, Spooncarried
+Owner: The Courageous League, humans
+Parent Civ: The Bright Nations, humans
+	143 humans
+155: Ustuthnimak, Fencedquill
+Owner: The Complex Door, dwarves
+Parent Civ: The Paints of Crowding, dwarves
+	55 dwarves
+156: Thatemeula, Tunnelgrowl
+Owner: The Canyon of Alchemies, elves
+Parent Civ: The Twig of Trumpets, elves
+	98 elves
+157: Bewaisha, Peacefulcherished
+Owner: The Respectful Band, humans
+Parent Civ: The Unions of Depth, humans
+	19 humans
+158: Zapasnadmi, Plannedcomet
+Owner: The Councils of Taxing, humans
+Parent Civ: The Perfect Confederacies, humans
+	78 humans
+159: Ikimuce, Idolcall
+	2 humans
+160: Zonunâl, Helmedblunt
+Owner: The Paints of Rising, dwarves
+Parent Civ: The Paints of Crowding, dwarves
+	47 dwarves
+	42 goblins
+	20 humans
+161: Dastotkol, Swordwheeled
+Owner: The Skinny Silvers, dwarves
+Parent Civ: The City of Clubs, dwarves
+	100 dwarves
+162: Bistkashsota, Jestocean
+Owner: The Fellowship of Parity, humans
+Parent Civ: The Unions of Depth, humans
+	10 humans
+163: Athikifino, Sealstyles
+Owner: The Autonomous Vault, dwarves
+Parent Civ: The Paints of Crowding, dwarves
+	17 elves
+164: Relonnil, Royalhammers
+165: Uriyawo, Foughttail
+Owner: The Autonomous Thunder, elves
+Parent Civ: The Ivy of Packs, elves
+	28 elves
+166: Iwoquemer, Bushglow
+Owner: The Certain Band of Pricing, humans
+Parent Civ: The Rustic Kingdom, humans
+	21 humans
+167: Imepealino, Waxydawn
+Owner: The Saturninity of Gifts, elves
+Parent Civ: The Influential Songs, elves
+	59 elves
+168: Thothilcopnut, Bookgrains
+Owner: Grililibaylbus, kobolds
+	4 kobolds
+169: Dusnustosbûb, Busthate
+Owner: The Evils of Magic, goblins
+Parent Civ: The Least Wraith, goblins
+	22 goblins
+170: Emreko, Jackalfilths
+Owner: The Plaited Hex, goblins
+Parent Civ: The Wickedness of Allying, goblins
+	50 goblins
+171: Iroata, Regalzeniths
+Owner: The Councils of Doctrine, humans
+Parent Civ: The Certain Nations, humans
+	91 humans
+172: Olngöstozu, Monstrouspoisons
+Owner: The Glowing Cruelties, goblins
+Parent Civ: The Midnight of Moths, goblins
+	12 goblins
+173: Lûkid, Insightsrock
+Owner: The Simple Boat, dwarves
+Parent Civ: The Unswerving Sack, dwarves
+	29 dwarves
+174: Uladene, Growledrooted
+Owner: The Embraced Sheens, elves
+Parent Civ: The Ancient Root, elves
+	1313 elves
+175: Alåthvutram, Boltgales
+176: Stâkudakgos, Machineclinch
+Owner: The Deep Key, dwarves
+Parent Civ: The City of Clubs, dwarves
+	79 dwarves
+	56 goblins
+177: Larosagmo, Chasteboarded
+Owner: The Ignited Band, humans
+Parent Civ: The Bright Nations, humans
+	756 humans
+178: Vacicadeni, Glacierdestined
+Owner: The Mischievous Crafts, dwarves
+Parent Civ: The Paints of Crowding, dwarves
+	53 elves
+179: Afítira, Scrapesweet
+Owner: The Wealthy Desserts, elves
+Parent Civ: The Ivy of Packs, elves
+	168 elves
+	9 bushtit men
+	4 skunk men
+180: Esmeuknol, Palmnose
+Owner: The Coalition of Chewing, humans
+Parent Civ: The Rustic Kingdom, humans
+	42 humans
+181: Stinthädtath, Theaterdusk
+Owner: The Corridors of Notching, dwarves
+Parent Civ: The Unswerving Sack, dwarves
+	116 dwarves
+182: Camelaenela, Fragrancelovely
+Owner: The Problematic Season, elves
+Parent Civ: The Twig of Trumpets, elves
+	20 elves
+183: Goslustbåx, Blotnightmares
+Owner: The Violent Seductions, goblins
+Parent Civ: The Least Wraith, goblins
+	50 goblins
+184: Atheluthmik, Ringedshook
+Owner: The Blue Ink, dwarves
+Parent Civ: The Paints of Crowding, dwarves
+	100 dwarves
+185: Ofasareve, Foldedroses
+Owner: The Whiskers of Dancing, elves
+Parent Civ: The Twig of Trumpets, elves
+	563 elves
+	15 humans
+186: Athacanìno, Idolglossed
+Owner: The Factional Creature, elves
+Parent Civ: The Influential Songs, elves
+	50 elves
+187: Athòfeare, Ownseeds
+Owner: The White Swamps, elves
+Parent Civ: The Ivy of Packs, elves
+	73 elves
+188: Idengatiz, Paddledfondles
+Owner: The Portal of Showers, dwarves
+Parent Civ: The Unswerving Sack, dwarves
+	30 dwarves
+189: Athedala, Rockjoined
+Owner: The Scarlet Tome, dwarves
+Parent Civ: The Paints of Crowding, dwarves
+190: Amrith, Openbell
+Owner: The Nets of Time, dwarves
+Parent Civ: The City of Clubs, dwarves
+191: Besmaratöl, Pulleyfinder
+Owner: The Enchanted Oil, dwarves
+Parent Civ: The Paints of Crowding, dwarves
+	107 dwarves
+192: Bemtaipan, Salvesmokes
+	5 humans
+193: Idzas, Rockcrystal
+Owner: The Glove of Consideration, dwarves
+Parent Civ: The Unswerving Sack, dwarves
+	85 dwarves
+194: Snoduböt, Plaguefirst
+Owner: The Puzzling Dread, goblins
+Parent Civ: The Least Wraith, goblins
+	35 goblins
+195: Pundikejas, Jokeflash
+Owner: The Coalition of Youth, humans
+Parent Civ: The Rustic Kingdom, humans
+	20 humans
+196: Hiñeresprá, Bakehushes
+Owner: The Matched League, humans
+Parent Civ: The Bright Nations, humans
+	26 humans
+197: Cerotestri, Clutchedflower
+Owner: The Group of Inks, humans
+Parent Civ: The Certain Nations, humans
+	71 humans
+198: Ovaameli, Sungseason
+Owner: The Future Desserts, elves
+Parent Civ: The Ivy of Packs, elves
+	88 elves
+199: Emofesema, Adoredgifted
+Owner: The Contingent Glove, dwarves
+Parent Civ: The Paints of Crowding, dwarves
+	17 elves
+200: Icitecaraca, Fameshells
+Owner: The Infallible Scales, elves
+Parent Civ: The Influential Songs, elves
+201: Oxâspbosa, Renowneddungeon
+Owner: The Seduction of Cobalt, goblins
+Parent Civ: The Sculpted Immorality, goblins
+	30 goblins
+202: Dîshmabrakas, Rampartstrangers
+Owner: The Artifact of Blots, dwarves
+Parent Civ: The Paints of Crowding, dwarves
+	108 dwarves
+203: Omoÿonali, Roarlake
+Owner: The Forest of Flags, elves
+Parent Civ: The Twig of Trumpets, elves
+	45 elves
+204: Almefmusda, Autumnbore
+Owner: The Aquamarine Group, humans
+Parent Civ: The Perfect Confederacies, humans
+	111 humans
+205: Strabtomstosbûb, Thirsthate
+Owner: The Torment of Lakes, goblins
+Parent Civ: The Midnight of Moths, goblins
+	9 goblins
+206: ïtebilrom, Postpeaked
+Owner: The Attic of Growths, dwarves
+Parent Civ: The Gem of Rocks, dwarves
+	106 dwarves
+	85 humans
+207: Elisstinthäd, Thintheater
+Owner: The Tome of Alchemy, dwarves
+Parent Civ: The City of Clubs, dwarves
+208: Uksossmunstu, Stolenlie
+Owner: The Shady Immorality, goblins
+Parent Civ: The Sculpted Immorality, goblins
+	66 goblins
+209: Mimini, Handlestraps
+Owner: The Pleated Sensual Coalition, humans
+Parent Civ: The Unions of Depth, humans
+210: Amethaquico, Windycyclone
+Owner: The Sly Winds, elves
+Parent Civ: The Ivy of Packs, elves
+	85 elves
+211: Uquurjasro, Peakedshelter
+Owner: The Coalition of Cults, humans
+Parent Civ: The Certain Nations, humans
+	9 humans
+212: Curoeslo, Ringshores
+Owner: The Society of Spreading, humans
+Parent Civ: The Unions of Depth, humans
+	113 humans
+213: Dakonru, Shackborn
+Owner: The Feral Councils, humans
+Parent Civ: The Bright Nations, humans
+	136 humans
+214: Snabamxu, Rustseduced
+Owner: The Sorcerous Malice, goblins
+Parent Civ: The Least Wraith, goblins
+	28 goblins
+215: Kûbuknikot, Lanceactions
+Owner: The Lovely Sabres, dwarves
+Parent Civ: The Paints of Crowding, dwarves
+	38 dwarves
+216: Berdanlolok, Walkedgranite
+217: Itkekenom, Clusteredfuture
+Owner: The Coalition of Fences, humans
+Parent Civ: The Rustic Kingdom, humans
+	81 humans
+218: Ekuluzu, Chainbees
+Owner: The Lyrical Society, humans
+Parent Civ: The Bright Nations, humans
+	63 humans
+219: Cimathiatheli, Lizardtower
+Owner: The Contingent Bolt, dwarves
+Parent Civ: The Paints of Crowding, dwarves
+	27 elves
+220: Adoslaxu, Violencefell
+Owner: The Disloyalty of Bridging, goblins
+Parent Civ: The Wickedness of Allying, goblins
+	54 goblins
+221: Elethaita, Thundercontests
+Owner: The Kindled Storm, elves
+Parent Civ: The Ivy of Packs, elves
+	20 elves
+222: çefethakara, Taupeglories
+Owner: The Spry Leap, elves
+Parent Civ: The Twig of Trumpets, elves
+	70 elves
+223: Lartun, Meetingdoors
+Owner: The Blockade of Faces, dwarves
+Parent Civ: The Delightful Dyes, dwarves
+	20 dwarves
+224: Zocisarofa, Circlebeach
+Owner: The Swift Vale, elves
+Parent Civ: The Ivy of Packs, elves
+	37 elves
+225: Olosazstrog, Balanceddevil
+Owner: The Group of Cake, humans
+Parent Civ: The Perfect Confederacies, humans
+	362 goblins
+226: Elabesaba, Questedearths
+Owner: The Ferocious Craft, dwarves
+Parent Civ: The Paints of Crowding, dwarves
+	18 elves
+227: Cengiirne, Clappeddipped
+Owner: The Laconic Group, humans
+Parent Civ: The Perfect Confederacies, humans
+	129 humans
+228: Dakaseral, Colorvessel
+Owner: The Oars of Cover, dwarves
+Parent Civ: The Paints of Crowding, dwarves
+229: Anominethitha, Counselsquid
+Owner: The Hollow Spear, dwarves
+Parent Civ: The Paints of Crowding, dwarves
+230: Aslotsmoz, Hexfreckle
+Owner: The Deceiver of Claws, goblins
+Parent Civ: The Wickedness of Allying, goblins
+	98 goblins
+231: ôbanggozru, Shorthell
+Owner: The Shark of Trussing, elves
+Parent Civ: The Ivy of Packs, elves
+	28 goblins
+232: Ruÿavalaba, Lobsterrasp
+Owner: The Flowery Eagles, elves
+Parent Civ: The Ancient Root, elves
+	63 elves
+233: Konosegen, Brassgifts
+Owner: The Responsible Roughness, dwarves
+Parent Civ: The Unswerving Sack, dwarves
+234: Quehakan, Dinnertree
+Owner: The Tall Band, humans
+Parent Civ: The Unions of Depth, humans
+	86 humans
+235: Urarnor, Maligneddimpled
+Owner: The Hazy Deceiver, goblins
+Parent Civ: The Least Wraith, goblins
+	55 goblins
+236: Calovilathì, Swamptrades
+Owner: The Canyons of Consideration, elves
+Parent Civ: The Ivy of Packs, elves
+	58 elves
+237: Zaslolok, Crystalgranite
+Owner: The Braided Clasps, dwarves
+Parent Civ: The Unswerving Sack, dwarves
+	84 dwarves
+238: Xokstozu, Takenpoison
+239: Nawarailefi, Twilightmark
+Owner: The Ardent Glen, elves
+Parent Civ: The Twig of Trumpets, elves
+	87 elves
+240: Dacapesme, Gladnesspalm
+Owner: The Wondrous Fellowship, humans
+Parent Civ: The Rustic Kingdom, humans
+	56 humans
+241: Márbokgasom, Kneadurges
+Owner: The Society of Flinging, humans
+Parent Civ: The Bright Nations, humans
+	114 humans
+242: Idennitem, Paddledvision
+Owner: The Light Portals, dwarves
+Parent Civ: The Paints of Crowding, dwarves
+	100 dwarves
+	45 goblins
+	18 humans
+243: Santor, Liontundras
+Owner: The Warm Council of Playing, humans
+Parent Civ: The Certain Nations, humans
+	43 humans
+244: ètileafedi, Daleclutch
+Owner: The Square Jaws, elves
+Parent Civ: The Twig of Trumpets, elves
+	48 elves
+245: Eltestri, Greenflower
+Owner: The League of Veiling, humans
+Parent Civ: The Unions of Depth, humans
+	130 humans
+246: Engiirum, Newwaves
+Owner: The Royal Group, humans
+Parent Civ: The Rustic Kingdom, humans
+	48 humans
+247: Kutsmobsumtu, Menacecold
+Owner: Frabalumer, kobolds
+	5 kobolds
+248: Thilucoru, Embracedtired
+Owner: The Incense of Letters, elves
+Parent Civ: The Ivy of Packs, elves
+	284 elves
+249: Lemhuhmong, Stirnations
+Owner: The Quick Council, humans
+Parent Civ: The Unions of Depth, humans
+	122 humans
+250: Gukiasri, Biteblazes
+Owner: The Dominant Society, humans
+Parent Civ: The Bright Nations, humans
+	131 humans
+251: Dîshmabrerras, Rampartfissures
+Owner: The Girder of Lusters, dwarves
+Parent Civ: The City of Clubs, dwarves
+	61 dwarves
+252: ÿonaliaro, Lakefoot
+Owner: The Skinny Amethyst, elves
+Parent Civ: The Ivy of Packs, elves
+253: Fikodmat, Glazedbent
+254: Niwirluki, Wintercurl
+Owner: The Crowded Band, humans
+Parent Civ: The Perfect Confederacies, humans
+	122 humans
+255: Lukikisnast, Curledvision
+	4 humans
+256: Alåtheshtân, Boltssmiths
+257: Ilraltashem, Treatypulled
+258: Deriimere, Mansionrained
+Owner: The Future Lobster, elves
+Parent Civ: The Ivy of Packs, elves
+	70 elves
+259: Snebgostozu, Frostpoison
+Owner: The Sizzling Malice, goblins
+Parent Civ: The Wickedness of Allying, goblins
+	51 goblins
+260: Spibsailo, Tanglelaud
+	11 humans
+261: Tostrazom, Sprayedfiend
+Owner: The Menace of Cobalt, goblins
+Parent Civ: The Wickedness of Allying, goblins
+	22 goblins
+262: ådgozru, Crushedhells
+Owner: The Wickedness of Armor, goblins
+Parent Civ: The Least Wraith, goblins
+	702 goblins
+263: Thrathdadnepe, Fortressbrightness
+264: Ogursmob, Blackconjure
+Owner: The Council of Ashes, humans
+Parent Civ: The Perfect Confederacies, humans
+	17 goblins
+265: Quithesethe, Flaxpack
+Owner: The Emancipated Queen, elves
+Parent Civ: The Twig of Trumpets, elves
+	101 elves
+266: Masoszasit, Talkknives
+Owner: The Armored Gorge, dwarves
+Parent Civ: The Unswerving Sack, dwarves
+	6 dwarves
+267: Efiliyawo, Fliertails
+Owner: The Special Fortification, dwarves
+Parent Civ: The Paints of Crowding, dwarves
+268: Hodeiddim, Lakebuckle
+Owner: The Exalted Council, humans
+Parent Civ: The Certain Nations, humans
+	72 humans
+269: Lapipted, Dimpledclod
+Owner: The Permanencies of Rushing, humans
+	2 goblins
+	1 humans
+270: Dumattishak, Roughnesstyphoons
+Owner: The Rags of Crowding, dwarves
+Parent Civ: The Paints of Crowding, dwarves
+	21 dwarves
+271: Candosana, Learnedloves
+Owner: The Lutes of Glitter, humans
+	10 humans
+272: Ularini, Growlthinned
+Owner: The Reputed Hammer, dwarves
+Parent Civ: The Paints of Crowding, dwarves
+	20 elves
+273: Ducimmozib, Workedswallow
+Owner: The Armor of Dells, dwarves
+Parent Civ: The City of Clubs, dwarves
+	59 dwarves
+274: Rathuzol, Templeoil
+Owner: The Thin Blockade, dwarves
+Parent Civ: The Paints of Crowding, dwarves
+	111 dwarves
+	70 elves
+275: Adilkasben, Walledtufted
+Owner: The Livid Roughness, dwarves
+Parent Civ: The Paints of Crowding, dwarves
+	70 dwarves
+276: Tosisana, Racedloves
+Owner: The Righteousness of Droplets, humans
+	9 undead humans
+	8 undead dwarves
+	5 undead goblins
+277: Kamcaebbak, Dreambrand
+Owner: The Society of Scarring, humans
+Parent Civ: The Bright Nations, humans
+	573 humans
+278: Ziltalon, Amazeddates
+Owner: The Council of Martyrs, humans
+Parent Civ: The Perfect Confederacies, humans
+	43 humans
+279: Bedoquispep, Distancebridles
+Owner: The Cremated Band, humans
+Parent Civ: The Unions of Depth, humans
+	17 humans
+280: Abbaspecut, Alliedcraft
+Owner: The Anguished Councils, humans
+Parent Civ: The Unions of Depth, humans
+	28 humans
+281: Thothilalu, Bookwind
+Owner: The Labyrinthine Coalition, humans
+Parent Civ: The Certain Nations, humans
+	111 humans
+282: Sebsúrkûbuk, Valelanced
+Owner: The Urn of Jaws, dwarves
+Parent Civ: The Gem of Rocks, dwarves
+	73 dwarves
+283: Thasaliquena, Heatedpristine
+Owner: The Sheen of Tips, elves
+Parent Civ: The Ivy of Packs, elves
+	42 elves
+284: Sabaèto, Earthcharcoal
+Owner: The Vine of Flame, elves
+Parent Civ: The Twig of Trumpets, elves
+	53 elves
+285: Canaìba, Shinopened
+Owner: The Pregnant Clearing, elves
+Parent Civ: The Ivy of Packs, elves
+	19 elves
+286: Songodes, Scourgemolten
+Owner: The Mournful Scourge, goblins
+Parent Civ: The Wickedness of Allying, goblins
+	34 goblins
+287: Líceyipili, Petalglimmer
+Owner: The Ambiguous Plaited Whips, dwarves
+Parent Civ: The Paints of Crowding, dwarves
+	12 humans
+	10 elves
+288: Sesleuknol, Elbownoses
+Owner: The Kindled League, humans
+Parent Civ: The Unions of Depth, humans
+	65 humans
+289: Geburist, Dentdagger
+Owner: The Turquoise of Oranges, dwarves
+Parent Civ: The City of Clubs, dwarves
+	123 goblins
+	59 dwarves
+290: Oñustotir, Testedpunch
+Owner: The Council of Sheltering, humans
+Parent Civ: The Rustic Kingdom, humans
+	93 humans
+291: Ameliiti, Seasonspear
+Owner: The Pear of Extrication, elves
+Parent Civ: The Twig of Trumpets, elves
+	60 elves
+292: Ogurspuspo, Blackthorns
+Owner: The Severe Jackal, goblins
+Parent Civ: The Least Wraith, goblins
+	49 goblins
+293: Nemorena, Roottrue
+Owner: The Virtuous Mountain, elves
+Parent Civ: The Ancient Root, elves
+	42 elves
+294: Ngebzoulta, Dreadwilt
+Owner: The Lies of Grouping, goblins
+Parent Civ: The Brains of Sin, goblins
+	46 goblins
+295: Eminoeceri, Mutefuchsia
+Owner: The Flute of Rooters, elves
+Parent Civ: The Twig of Trumpets, elves
+	60 elves
+296: Ayeero, Twigpeaces
+Owner: The Wheel of Gulfs, dwarves
+Parent Civ: The Paints of Crowding, dwarves
+297: Usemistrum, Actedtreasure
+	12 humans
+298: Uxendof, Searcheddents
+Owner: The Joyous Group, humans
+Parent Civ: The Bright Nations, humans
+	76 humans
+299: Degëludesh, Galleyskin
+Owner: The Trade of Sprinkling, dwarves
+Parent Civ: The Unswerving Sack, dwarves
+300: Threbethrun, Treatythimble
+	9 humans
+301: Kesmelatir, Jadetime
+Owner: The Society of Gates, humans
+Parent Civ: The Perfect Confederacies, humans
+	112 humans
+302: Umuzatu, Attackfly
+Owner: The Seductions of Radiance, goblins
+Parent Civ: The Least Wraith, goblins
+	44 goblins
+303: Thîkutilid, Bookrulers
+Owner: The Stoked Basement, dwarves
+Parent Civ: The Unswerving Sack, dwarves
+304: Uputhratpin, Dressjuggle
+	5 dwarves
+305: Fepiridipane, Renownskunk
+Owner: The Ecru Pears, elves
+Parent Civ: The Ivy of Packs, elves
+	94 elves
+306: Mosusnefek, Roomfancied
+Owner: The Palisade of Liberty, dwarves
+Parent Civ: The Unswerving Sack, dwarves
+307: Stâsosturar, Tickmaligned
+308: Linìuli, Catappear
+Owner: The Truthful Tempests, elves
+Parent Civ: The Ivy of Packs, elves
+	27 elves
+309: Usezangur, Actlather
+	8 humans
+310: Loréètile, Lustrousdales
+Owner: The Bold Sparkles, elves
+Parent Civ: The Twig of Trumpets, elves
+	95 elves
+311: Mamuksos, Distantsteal
+Owner: The Frilly Immorality, goblins
+Parent Civ: The Wickedness of Allying, goblins
+	51 goblins
+312: Likotustir, Inkcrow
+313: Onsodu, Praisedbow
+Owner: The Banded Birds, elves
+Parent Civ: The Bird of Blossoming, elves
+314: Panasri, Workblaze
+Owner: The Squashed League, humans
+Parent Civ: The Certain Nations, humans
+	66 humans
+315: Ngoruburar, Palemaligned
+Owner: The Untamed Terror, goblins
+Parent Civ: The Midnight of Moths, goblins
+	21 goblins
+316: Icayenine, Luckywing
+Owner: The Uncommon Cat, elves
+Parent Civ: The Twig of Trumpets, elves
+	74 elves
+317: Ilrelon, Tongsdates
+Owner: The Council of Simplicity, humans
+Parent Civ: The Bright Nations, humans
+	59 humans
+318: Ebkaronum, Joyrakes
+Owner: The Tressed Councils, humans
+Parent Civ: The Bright Nations, humans
+	77 humans
+319: Ongasngerxung, Dreamywicked
+Owner: The Stormy Vice, goblins
+Parent Civ: The Least Wraith, goblins
+	48 goblins
+320: Mapivera, Cradleclam
+Owner: The Rounded Crab, elves
+Parent Civ: The Twig of Trumpets, elves
+	51 elves
+321: Nirnothruni, Divinesong
+	2 humans
+322: Nïngkonos, Burnedbrass
+Owner: The Turquoise of Machines, dwarves
+Parent Civ: The City of Clubs, dwarves
+323: Ostusmstosbûb, Tailhate
+Owner: The Evil of Roaring, goblins
+Parent Civ: The Least Wraith, goblins
+	56 goblins
+324: Rithwisho, Weakrhymed
+Owner: The Systemic Fellowship, humans
+Parent Civ: The Rustic Kingdom, humans
+	17 humans
+325: Rorkekime, Sneakdear
+Owner: The Paints of Boarding, humans
+	4 humans
+326: Lucoggib, Bulbousfolds
+Owner: The Entangled League, humans
+Parent Civ: The Unions of Depth, humans
+	24 humans
+327: ònulkutam, Mirrorspeakers
+Owner: The Prestigious Metal, dwarves
+Parent Civ: The Paints of Crowding, dwarves
+328: Ramkalangir, Lashlanced
+	9 humans
+329: Dîshmaborrun, Rampartroar
+Owner: The Bulbous Lash, dwarves
+Parent Civ: The Paints of Crowding, dwarves
+330: Gasomteshil, Urgedtalon
+Owner: The Fellowship of Dress, humans
+Parent Civ: The Certain Nations, humans
+	56 humans
+331: Uselpundik, Fightjoked
+Owner: The Crazy Band, humans
+Parent Civ: The Unions of Depth, humans
+	64 humans
+332: Nonustrodno, Callscorpion
+Owner: The Witch of Entangling, goblins
+Parent Civ: The Sculpted Immorality, goblins
+	100 goblins
+333: ÿonaliílime, Lakehorns
+Owner: The Lilac of Night, elves
+Parent Civ: The Ivy of Packs, elves
+	75 elves
+334: ÿonalirupola, Lakeurns
+Owner: The Reclusive Laces, elves
+Parent Civ: The Twig of Trumpets, elves
+	93 elves
+335: Ulsautes, Shieldspider
+Owner: The Plagues of Wasting, goblins
+Parent Civ: The Sculpted Immorality, goblins
+	50 goblins
+336: Slonurar, Grippedmalign
+Owner: The Vice of Boils, goblins
+Parent Civ: The Least Wraith, goblins
+	66 goblins
+337: Loguûsbu, Foldedevils
+Owner: The Band of Wishes, humans
+Parent Civ: The Perfect Confederacies, humans
+	30 goblins
+338: Sáthrause, Sunsact
+Owner: The Quiescent Group, humans
+Parent Civ: The Unions of Depth, humans
+	13 humans
+339: Dujanngosp, Begunscuffled
+Owner: The Councils of Severity, humans
+Parent Civ: The Unions of Depth, humans
+	44 humans
+340: Apatira, Paddledsweet
+Owner: The Trustworthy Fur, elves
+Parent Civ: The Ivy of Packs, elves
+	33 elves
+341: Omomame, Roargrowth
+Owner: The Shore of Ferocity, elves
+Parent Civ: The Ancient Root, elves
+342: Gukiitke, Biteclusters
+Owner: The Decent Fellowship of Enchantments, humans
+Parent Civ: The Perfect Confederacies, humans
+	53 humans
+343: Elifarifafa, Islandglade
+Owner: The Grand Tail, elves
+Parent Civ: The Twig of Trumpets, elves
+	54 elves
+344: Inuquur, Overpeaked
+Owner: The Lacy Society, humans
+Parent Civ: The Unions of Depth, humans
+	23 humans
+345: Nohustega, Submergedwash
+Owner: The Group of Scribes, humans
+Parent Civ: The Perfect Confederacies, humans
+	106 humans
+346: Utesozad, Spiderclasp
+Owner: The Immoral Sin, goblins
+Parent Civ: The Least Wraith, goblins
+	71 goblins
+347: Añuinin, Fliertug
+Owner: The Azure Councils, humans
+Parent Civ: The Unions of Depth, humans
+	98 humans
+348: Melbilrifot, Tomesblock
+Owner: The Mythical Fence, dwarves
+Parent Civ: The Paints of Crowding, dwarves
+349: Vaficekifino, Drinkstyles
+Owner: The Joyous Glade, elves
+Parent Civ: The Twig of Trumpets, elves
+	75 elves
+350: Amxuoslöt, Seducemouth
+Owner: The Young Seductions, goblins
+Parent Civ: The Least Wraith, goblins
+	31 goblins
+351: Tucvuli, Whiskedlimes
+Owner: The Fresh Councils, humans
+Parent Civ: The Perfect Confederacies, humans
+	65 humans
+352: Ickuppo, Flankamber
+Owner: The Group of Swords, humans
+Parent Civ: The Bright Nations, humans
+	85 humans
+353: Avaloltar, Lovegild
+Owner: The Veiled Fortress, dwarves
+Parent Civ: The Paints of Crowding, dwarves
+354: ñesikmos, Crewcreatures
+	4 humans
+355: ätkustngerxung, Mirrorwicked
+Owner: The Artificial Horror, goblins
+Parent Civ: The Sculpted Immorality, goblins
+	56 goblins
+356: Thelevema, Mountainmoss
+Owner: The Reticent Gloss, elves
+Parent Civ: The Ivy of Packs, elves
+	51 elves
+357: Flulupliris, Flulupliris
+Owner: Luchlirsnus, kobolds
+	78 kobolds
+358: Alrongokang, Ochrecurses
+Owner: The Saffron of Sparks, elves
+Parent Civ: The Bird of Blossoming, elves
+359: Asriquab, Blazedgranite
+Owner: The Hairy Band, humans
+Parent Civ: The Bright Nations, humans
+	81 humans
+360: Ecenitke, Oakenclusters
+Owner: The Tapered League, humans
+Parent Civ: The Rustic Kingdom, humans
+	56 humans
+361: Quitheade, Flaxencontrolled
+Owner: The Whiskers of Striking, elves
+Parent Civ: The Ivy of Packs, elves
+	87 elves
+362: Borabaze, Mineran
+	7 humans
+363: Songsmumxu, Scourgehaunted
+Owner: The Wickedness of Cresting, goblins
+Parent Civ: The Least Wraith, goblins
+	58 goblins
+364: Sagmogiki, Boardtreated
+Owner: The Band of Ivy, humans
+Parent Civ: The Rustic Kingdom, humans
+	48 humans
+365: Veracere, Clamrelief
+Owner: The Petals of Pride, elves
+Parent Civ: The Ivy of Packs, elves
+	89 elves
+366: Futacecanò, Buckcopper
+Owner: The Cremated Suitor, elves
+Parent Civ: The Twig of Trumpets, elves
+	73 elves
+367: Alkocspecut, Listenedcraft
+Owner: The Group of Snarling, humans
+Parent Civ: The Perfect Confederacies, humans
+	43 humans
+368: Ebbaksenre, Brandedferns
+Owner: The Knowing Band, humans
+Parent Civ: The Unions of Depth, humans
+	54 humans
+369: Nìnothilu, Glossembrace
+Owner: The Tufted Buds, elves
+Parent Civ: The Twig of Trumpets, elves
+	76 elves
+370: Astós, Sabrecertain
+Owner: The Speechless Tools, dwarves
+Parent Civ: The Gem of Rocks, dwarves
+	90 dwarves
+371: Ogiwo, Pulledbushes
+Owner: The Frosty Fellowship, humans
+Parent Civ: The Perfect Confederacies, humans
+	20 humans
+372: Simocero, Echoclutches
+Owner: The Councils of Frost, humans
+Parent Civ: The Perfect Confederacies, humans
+	80 humans
+373: Vinenafone, Stormglowed
+Owner: The Swamp of Ticks, elves
+Parent Civ: The Ivy of Packs, elves
+	94 elves
+374: Niribaci, Dropletwhipped
+Owner: The Jungle of Ash, elves
+Parent Civ: The Ivy of Packs, elves
+	70 elves
+375: Udibelis, Syrupthin
+Owner: The Fated Gate, dwarves
+Parent Civ: The Paints of Crowding, dwarves
+376: Oquohadis, Muteclosed
+Owner: The Council of Bakers, humans
+Parent Civ: The Unions of Depth, humans
+	53 humans
+377: Nathobcathi, Wiltwondered
+Owner: The Fellowship of Counsellors, humans
+Parent Civ: The Certain Nations, humans
+	53 humans
+378: Athodratheg, Brassdrove
+Owner: The Beautiful Band, humans
+Parent Civ: The Rustic Kingdom, humans
+	46 humans
+379: Inefaeÿeyo, Felllesson
+Owner: The Roar of Dangling, elves
+Parent Civ: The Ivy of Packs, elves
+	60 elves
+380: Tosiddùstik, Armorboar
+Owner: The Canyon of Morning, dwarves
+Parent Civ: The City of Clubs, dwarves
+	73 dwarves
+381: Toquemjamas, Lullmeets
+Owner: The Enchanted Group, humans
+Parent Civ: The Unions of Depth, humans
+	58 humans
+382: Kolstettad, Wheeltax
+Owner: The Work of Splashes, dwarves
+Parent Civ: The Paints of Crowding, dwarves
+	56 dwarves
+383: Zomutux, Fiendgrizzle
+Owner: The Fiend of Hearts, goblins
+Parent Civ: The Least Wraith, goblins
+	43 goblins
+384: Desostren, Moltenpass
+Owner: The Silken Fellowship, humans
+Parent Civ: The Unions of Depth, humans
+	15 humans
+385: Struslotetru, Frameearths
+	2 humans
+386: Doliljamas, Wanemeets
+Owner: The Heliotrope League, humans
+Parent Civ: The Bright Nations, humans
+	18 humans
+387: Eneowba, Shimmerprices
+Owner: The Slick League, humans
+Parent Civ: The Bright Nations, humans
+	93 humans
+388: Dolakuslig, Floorblow
+Owner: The Coalition of Esteeming, humans
+Parent Civ: The Certain Nations, humans
+	63 humans
+389: Faleemudi, Luteboots
+Owner: The Violet Deer, elves
+Parent Civ: The Twig of Trumpets, elves
+	82 elves
+390: Etepeme, Rushedsoars
+Owner: The Coalition of Walks, humans
+Parent Civ: The Unions of Depth, humans
+	71 humans
+391: Quemerzekdu, Glowingbreakfasts
+Owner: The Youthful League, humans
+Parent Civ: The Perfect Confederacies, humans
+	59 humans
+392: Amethaèni, Windwring
+Owner: The Thorns of Right, elves
+Parent Civ: The Ivy of Packs, elves
+	65 elves
+393: Zonusân, Helmsmurdered
+Owner: The Teal Sacks, dwarves
+Parent Civ: The City of Clubs, dwarves
+	56 dwarves
+394: Atusnumnö, Flyscorching
+Owner: The Infallible Hate, goblins
+Parent Civ: The Wickedness of Allying, goblins
+	75 goblins
+395: Emsiape, Admireeyes
+Owner: The Dignified Breakfasts, humans
+	66 goblins
+	12 humans
+396: Bermozib, Earthswallow
+Owner: The Flag of Sabres, dwarves
+Parent Civ: The City of Clubs, dwarves
+	107 goblins
+	99 dwarves
+397: Kanillunda, Pillarolives
+Owner: The Band of Fangs, humans
+Parent Civ: The Unions of Depth, humans
+	41 humans
+398: Pimaidala, Kinglens
+Owner: The Maw of Reigning, elves
+Parent Civ: The Ivy of Packs, elves
+	53 elves
+399: Nongosudda, Hummedbrunches
+Owner: The Famous Fellowship, humans
+Parent Civ: The Certain Nations, humans
+	429 humans
+400: Bugithratpin, Braidjuggle
+Owner: The Ordered Councils, humans
+Parent Civ: The Rustic Kingdom, humans
+	61 humans
+401: Dencothpuja, Perplexedbend
+Owner: The Dangerous Council, humans
+Parent Civ: The Unions of Depth, humans
+	69 humans
+402: Tokriithru, Twistcastle
+Owner: The Coalition of Cresting, humans
+Parent Civ: The Certain Nations, humans
+	62 humans
+403: Ethithinaca, Saffronstake
+Owner: The Obeisant Seals, elves
+Parent Civ: The Ancient Root, elves
+	51 elves
+404: Omubdang, Siltyhorrors
+Owner: The Savage Nightmares, goblins
+Parent Civ: The Least Wraith, goblins
+	55 goblins
+405: Emimwumu, Adoredpads
+Owner: The Group of Abysses, humans
+Parent Civ: The Bright Nations, humans
+	87 humans
+406: Ebiuknol, Streamnose
+Owner: The Free Group, humans
+Parent Civ: The Rustic Kingdom, humans
+	16 humans
+407: Anricgo, Glorytowns
+Owner: The Fellowship of Thrift, humans
+Parent Civ: The Unions of Depth, humans
+	65 humans
+408: Slolsposmunstu, Wipedlie
+Owner: The Most Clearings, elves
+Parent Civ: The Twig of Trumpets, elves
+	18 goblins
+409: Mafilulo, Scalyoaks
+Owner: The Fortunate Prairies, elves
+Parent Civ: The Ivy of Packs, elves
+	57 elves
+410: Lalipife, Smileriddle
+Owner: The Grove of Craziness, elves
+Parent Civ: The Twig of Trumpets, elves
+	59 elves
+411: Thepupnal, Scalyhomage
+412: Stranradi, Imagekindled
+Owner: The Council of Bewilderment, humans
+Parent Civ: The Unions of Depth, humans
+	59 humans
+413: Emuxmod, Jackalrinse
+Owner: The Flies of Coincidence, goblins
+Parent Civ: The Wickedness of Allying, goblins
+	25 goblins
+414: Uselsedast, Fightmoistens
+Owner: The Lovely Group, humans
+Parent Civ: The Rustic Kingdom, humans
+	49 humans
+415: Vaficeeru, Drunkenclose
+Owner: The Absolute Morning, elves
+Parent Civ: The Twig of Trumpets, elves
+	24 elves
+416: Ilregiqua, Tongscreeks
+Owner: The Puzzling Council, humans
+Parent Civ: The Unions of Depth, humans
+	55 humans
+417: Neduquíleli, Craftlather
+Owner: The Carmine Storms, elves
+Parent Civ: The Influential Songs, elves
+	32 elves
+418: Gengsnamoz, Stankhatred
+Owner: The Ticks of Courage, goblins
+Parent Civ: The Sculpted Immorality, goblins
+	51 goblins
+419: ágennisam, Owlcounselled
+	6 humans
+420: Pirnikajeth, Crestedgriffons
+	3 humans
+421: Urdimtishis, Towerspirals
+Owner: The Salves of Stabbing, dwarves
+Parent Civ: The City of Clubs, dwarves
+	55 dwarves
+422: Shadmaldeduk, Confusemanors
+Owner: The Hatchets of Homage, dwarves
+Parent Civ: The Paints of Crowding, dwarves
+423: Adilhiñer, Fragrantbaked
+Owner: The Band of Outrage, humans
+Parent Civ: The Perfect Confederacies, humans
+	58 humans
+424: Ostostzom, Mightyfiends
+Owner: The Famous Spiders, goblins
+Parent Civ: The Sculpted Immorality, goblins
+	52 goblins
+425: Cacameanaÿa, Peltdead
+Owner: The Embrace of Irons, elves
+Parent Civ: The Twig of Trumpets, elves
+	52 elves
+426: Múyaibo, Typhoonlulled
+Owner: The Fresh Jaw, elves
+Parent Civ: The Ivy of Packs, elves
+	61 elves
+427: Nithimcilom, Tomesripe
+Owner: The Group of Telling, humans
+Parent Civ: The Perfect Confederacies, humans
+	19 humans
+428: Ngomulta, Doomedwilted
+Owner: The Malice of Growths, goblins
+Parent Civ: The Least Wraith, goblins
+	57 goblins
+429: Kotsibrek, Startsalves
+Owner: The Hatchet of Stoking, dwarves
+Parent Civ: The City of Clubs, dwarves
+	59 dwarves
+430: Sarveshabod, Furnacestrikes
+431: Ostaluru, Witchromanced
+Owner: The Flaxen Hate, goblins
+Parent Civ: The Wickedness of Allying, goblins
+	48 goblins
+432: Itniaslu, Jumpcircle
+Owner: The Green Coalition, humans
+Parent Civ: The Bright Nations, humans
+	61 humans
+433: Vicuomud, Snarlspirits
+Owner: The Lone Councils, humans
+Parent Civ: The Bright Nations, humans
+	52 humans
+434: Shorastìnal, Wirelulled
+Owner: The Bright Ink, dwarves
+Parent Civ: The Unswerving Sack, dwarves
+	103 goblins
+	101 dwarves
+435: ônamadil, Shimmeredwall
+Owner: The Mortal Canyon, dwarves
+Parent Civ: The Unswerving Sack, dwarves
+	55 dwarves
+436: Ecerimowe, Fuchsiatalked
+Owner: The Bright Ape, elves
+Parent Civ: The Influential Songs, elves
+437: Kamcañor, Dreamjudge
+Owner: The League of Esteeming, humans
+Parent Civ: The Rustic Kingdom, humans
+	48 humans
+438: Tacasino, Manylung
+Owner: The Torrid League, humans
+Parent Civ: The Rustic Kingdom, humans
+	66 humans
+439: Snudduomosp, Pointvile
+Owner: The Terror of Trampling, goblins
+Parent Civ: The Least Wraith, goblins
+	55 goblins
+440: Gelomkixi, Soothedlure
+441: Pestratthruni, Riddledsong
+Owner: The Neutral Band, humans
+Parent Civ: The Certain Nations, humans
+	50 humans
+442: Ozudsmusla, Ruthlessurged
+Owner: The Unthinkable Parity, goblins
+	77 goblins
+443: Ayítiefami, Whisperjump
+Owner: The Narrow Hurricane, elves
+Parent Civ: The Ivy of Packs, elves
+	58 elves
+444: Xosunamxu, Spurtseduced
+Owner: The Auburn Fly, goblins
+Parent Civ: The Wickedness of Allying, goblins
+	51 goblins
+445: Spibsaurde, Tangleglided
+Owner: The Coalition of Colors, humans
+Parent Civ: The Certain Nations, humans
+	62 humans
+446: Kifinoeniwa, Stylelife
+Owner: The Celebrated Smiles, elves
+Parent Civ: The Twig of Trumpets, elves
+	44 elves
+447: Cagithäs, Crycave
+	7 goblins
+	5 dwarves
+448: Ceroldodók, Lensclasps
+	7 dwarves
+449: Uksosspuspo, Stolenthorn
+Owner: The Artificial Ruthlessness, goblins
+	33 goblins
+	2 humans
+450: Calathiolova, Plungedwinters
+Owner: The Reputed Poem, elves
+Parent Civ: The Twig of Trumpets, elves
+	60 elves
+451: Spumnodkutsmob, Pointmenaced
+Owner: The Cruelty of Squirming, goblins
+Parent Civ: The Least Wraith, goblins
+	52 goblins
+452: Kixiage, Lurebrother
+Owner: The Coalition of Dabblers, humans
+Parent Civ: The Bright Nations, humans
+	19 humans
+453: Amiltequil, Whirlcanyon
+Owner: The Wondrous Councils, humans
+Parent Civ: The Bright Nations, humans
+	56 humans
+454: Olovafidi, Winterhonored
+Owner: The Intricacy of Flesh, elves
+Parent Civ: The Ivy of Packs, elves
+	41 elves
+455: Ramkaldoñas, Lashblush
+Owner: The Kindled Fellowship, humans
+Parent Civ: The Rustic Kingdom, humans
+	49 humans
+456: Urucim, Rocknamed
+Owner: The Society of Sieging, humans
+Parent Civ: The Unions of Depth, humans
+	54 humans
+457: Calthathgenam, Sectwomen
+	8 humans
+458: Uslukutsmob, Lightningmenaced
+Owner: The Elder Dungeons, goblins
+Parent Civ: The Wickedness of Allying, goblins
+	49 goblins
+459: Eriÿauri, Hailfights
+Owner: The Tree of Playing, elves
+Parent Civ: The Twig of Trumpets, elves
+	51 elves
+460: Torishinod, Crowngate
+Owner: The Joyous Clasp, dwarves
+Parent Civ: The Paints of Crowding, dwarves
+	53 dwarves
+461: Ithecaquithe, Urgeflaxen
+Owner: The Socketed Gloss, elves
+Parent Civ: The Ivy of Packs, elves
+	54 elves
+462: Zondeduk, Helmsmanor
+Owner: The Admired Dyes, dwarves
+Parent Civ: The Unswerving Sack, dwarves
+	47 dwarves
+463: Thuthuosplek, Tuftedshock
+	3 humans
+464: Ngusnogamxu, Toadseduced
+465: Halezif, Noblestoke
+466: Stoltadistrul, Roastbowels
+467: ölastrodno, Leadscorpion
+	5 goblins
+468: Ngerxungmutog, Wickeddances
+	5 goblins
+469: Osmöspzon, Spiderycolors
+	5 goblins
+470: Stosbûbstrag, Hatedknow
+	9 goblins
+471: Sesnumosta, Tribewitches
+	15 goblins
+472: Snangxagnom, Thiefvault
+	19 goblins
+473: Ngebzoormo, Dreadsoothe
+	4 goblins
+474: Elkupumik, Elderfinder
+475: Kadiluth, Giftmatched
+	4 humans
+476: Nebozobsha, Prairiebronze
+	4 humans
+477: Almefkima, Autumnpearls
+	4 humans
+478: Sagmoshal, Boardlilacs
+479: Iniori, Strappedbridge
+	4 humans
+480: Lulushnathob, Clubwilted
+	4 humans
+481: Giliescu, Vineinks
+	5 humans
+482: Teshilakul, Talonquest
+	9 humans
+483: Grastankis, Grastankis
+	5 kobolds
+484: Uksosnatong, Stealdespair
+	4 goblins
+485: Anbestra, Gloryfortunes
+	14 humans
+486: Sugrodoh, Tiredowned
+	4 humans
+487: Lanisiìmimi, Routedtress
+488: Aboutes, Agespiders
+	5 goblins
+489: Umciitke, Chantclustered
+	3 goblins
+	1 humans
+490: Anthilnesim, Summerparched
+	45 humans
+491: Aslotspâspo, Hexentries
+	24 goblins
+492: Bestraenem, Fortunefilled
+	4 humans
+493: Anstridkar, Sizzlelords
+	4 humans
+494: Natoostri, Nailwealthy
+	3 goblins
+	1 humans
+495: ôsmamato, Brigandwraith
+	5 goblins
+	4 humans
+496: Ngosogasnasp, Vicemuted
+	34 goblins
+497: Onrugasom, Bornurges
+	8 humans
+498: Nathobdeng, Wiltking
+	14 humans
+499: Uksosnûng, Stolenclinches
+	9 goblins
+500: Conicatet, Roomdots
+	12 goblins
+	2 humans
+501: Lecbeoquoh, Mergedmute
+	9 humans
+502: Dulimim, Rooterhandle
+	41 humans
+503: Piralpika, Prestigeknit
+	14 humans
+504: Trolder, Trolder
+	5 kobolds
+505: Nikomtimta, Critterdroplet
+	19 humans
+506: Aboejed, Manclobber
+	9 humans
+507: Lucogic, Bulbousflank
+	6 goblins
+	5 humans
+	3 dwarves
+508: Thlalagabreengis, Thlalagabreengis
+	9 kobolds
+509: Ngosmngokang, Coilcurses
+	10 goblins
+	5 dwarves
+	5 humans
+510: Stlodogostalis, Stlodogostalis
+	14 kobolds
+511: Kasabba, Controlallied
+	14 humans
+512: Lecbeeko, Mergepolished
+	25 humans
+513: Ngokangmesle, Cursesludges
+	5 humans
+	4 goblins
+514: Kutsmobxubu, Menacedsmouldered
+	9 goblins
+515: Ngospebi, Scufflestreams
+	12 goblins
+	1 humans
+516: Gugirini, Copperstrapped
+	9 humans
+	4 goblins
+	1 dwarves
+517: Baymin, Baymin
+	7 kobolds
+518: Thraymin, Thraymin
+	13 kobolds
+519: Shligidiris, Shligidiris
+	6 kobolds
+520: Geluanthil, Hailsummer
+521: Ongulshoneth Sasmcith Bastsan, Tumorhell the Gutter of Mastery
+522: Kugomo, Breathcave
+523: Ngutugshash, The Negative Hell
+524: Vopeemat Oludfuri, Stabcrack the Inconsiderate Kiss
+525: Odnangogngo, Scrapedmines
+526: Mesiräs, Showercaves
+527: Gusnoebrå Malduz Snulut, Scribedmurk the Shock of Stabilizing
+528: Ulersimo, The Rare Echoes
+529: Eboläb Sodor Asesm, Morassshaft the Deeps of Goading
+530: Esamecaretha, Basicsewers
+531: Rotigsárek, Blenchechoed
+532: Nanggorusmo, Ashamedechoes
+533: Loslalemat, Starvecrack
+534: Dabustro, Autumnaldark
+535: Tabarzanor Rafumashok, Faithheart the Coincidental Times
+536: Bålurrïth, Growthscar
+537: Staddatrushan, The Watchful Cavern
+538: Ustrásasmcith, Sparkgutter
+539: Imgozshedim Kôkdathtekkud, Sundershadows the Unholy Pick
+540: Nanirnunùr, The Rhyming Crevice
+541: Remefensast Asuoxut, Hailscar the Hazy Shaft
+542: Ivikfubag, The Slick Sewer
+543: Fensast Kád, The Scar of Vises
+544: Nosîmarak, Kindnessshaft
+545: Veshostar Losisrakust, Dustburied the Faint Tomb
+546: Kostoaspâd Aspu Bagsnub, Shriveledcaverns the Reticence of Wonder
+547: Areuta, Goodpit
+548: Tomsukol Ugsmuäb, Submergecracked the Sienna Shaft
+549: Goxaanu Strosoloz, Torturenights the Jaundiced Scar
+550: Kulur Thili, The Night of Distinctions
+551: Ulxeana Stam Zole, Authorhole the Mark of Chastity
+552: Aquiyaiquila Nunòre One, Fatedumbras the Cavern of Bone
+553: ágomsos, Reignumbral
+554: Abpasimo Ngojongethac, Combinedechoed the Mortified Cave
+555: Sedme Lotash, The Murk of Gallows
+556: Rorkol, Fistcracked
+557: Niworanimo, Orbspits
+558: Matasasmcith, The Willful Gutter
+559: Muthrokulur, The Dead Night
+560: Elisthol Anan Onget, Thinneddeep the Nights of Turquoise
+561: Naniroggez Merranganan, Rhyminghole the Languishing Nights
+562: Galkafubag, Deepsewers
+563: Thalosimo, Scaledechoes
+564: Sturoskul, The West Hole
+565: Obospomo, The Sable Cave
+566: Facicèthutha, Machinemine
+567: Ubosmloz Obegozru, Erasescar the Greatest Hell
+568: Nalagaretho Ilifieli, Stalkedcave the Tattooed Blade
+569: Adubora, Boardmines
+570: Nethalenimo, Cloisterpits
+571: Odsnênmado Gen Renus, Bottomgloom the Luster of Frills
+572: Ibasshedim, The Stunted Shadows
+573: Quefofensast Togircatet, Squirmscar the Doused Dots
+574: Kornekol, Cavernskulls
+575: Pucsimo Ropeuta, Tickedechoed the Patterned Pits
+576: Cishratfensast, Killscarred
+577: Dericuthabe, Mansiondepth
+578: Aquiyaimeri, Fateashes
+579: Osmat Speslu, The Heart of Dangling
+580: Zapasamam Aghoomsos, Plandank the Obscene Umbra
+581: Yeçaÿaiquila, The Naughty Umbra
+582: Roÿerecèthutha, Cultmined
+583: Disemura, Duskdeath
+584: Nifihserid Thonetru, Buddedclimax the Simple Earth
+585: Obi Imeri, The Shadow of Ash
+586: Udilvumshar, Lanterngloomy
+587: Valónaobi, Bridgeshadows
+588: Nóquemepari Enoretheveme, Lushmeadows the Righteous Persuaders
+589: Matulgor, Dancedpits
+590: Ongasloz, Dreamscarred
+591: Tathuranan Urthazkor, Scribenights the Brazen Cavern
+592: Ayiayanu Fewetha Caÿa, Esteemabyss the Vine of Sounding
+593: Olgoäb Kunga Snadbo, Threatshaft the Flags of Distrusting
+594: Disemsath, Duskskull
+595: Zospu Spun, The Umbra of Tentacles
+596: Cicethasanene Memeficafafi, Wretchechoes the Muddled Gutter
+597: Anafaiquila Obe Thòse, Earlyumbra the Veneration of Targeting
+598: Sanafensast, Lovescars
+599: Bekomothsal, Springsewer
+600: Olagened, Stilldepths
+601: Timnäräs, Taperedcave
+602: Líceyicafafi, Petalgutter
+603: Damèlobot, Loyalcracked
+604: Xûnguosmat, Equalhearts
+605: Ozoomo, The Stormy Cave
+606: Ubasshedim, Screamshadow
+607: Nunùr Guz, The Crevices of Simplicity
+608: Nininunòre, The Unspeakable Cavern
+609: Remzurusmo, Routedechoed
+610: Gozru Ozran, The Hell of Shades
+611: Rupolaanaÿa Nula Oreme, Urndead the Burial of Ghosts
+612: Smugatuxum Guzel Ereg, Hawkrawness the Grove of Rock
+613: Sludasodor, The Creative Deep
+614: Omngoloz, The Kindled Scars
+615: Ozrananu, The Shady Night
+616: åkumshedim, Caughtshadows
+617: Sanafensast Rushan Uwshe, Lovescars the Cavern of Lamenting
+618: Jubuegu, Sablebraved
+619: Lemlorosal, The Fancy Songs
+620: Esnust Lungo, The Hollow of Play
+621: Pidudsimo, Atticechoes
+622: Idlasedme, The Angelic Murk
+623: Thatemenunòre Obi Lòmifo, Tunnelcaverns the Shadow of Crypts
+624: Spetspos, Calmedabyss
+625: Etawecafafi Cíviracuthabe, Dissolvedgutter the Russet Depths
+626: Kangoloz Zusmuzakon, Evenedscar the Mellow Shadow
+627: Asrioxut Monesibu, Blazeshaft the Banded Sheens
+628: Oggez Stigaz, The Holes of Rasping
+629: Ospkulur, Axenight
+630: Odecèthutha, Fairmined
+631: Faÿileomethu, The Spread Hollow
+632: Esdorgor, Soldpit
+633: Busbelutesh, Growthcrevice
+634: Jubuomsos, Sableumbra
+635: Kälánsárek Kastol Lek, Trailedecho the Emancipation of Bristling
+636: Rathecèthutha, Goadedmined
+637: Aduravuz, Soilmine
+638: Rikkirgor, The Whiskered Pits
+639: Fathinuenore èto Thase, Ancientrights the Charcoal of Dominions
+640: Iyilolepe, Drivenlanterns
+641: Alinaquifa Inilemela, Glistenedazure the Lavender Savior
+642: Saquodevsem Bok Bora, Faintconfuse the Vigor of Mining
+643: Nazaoxâsp Nog Nongnob, Canyonrenown the Pride of Right
+644: Utuxngogngo, Grizzlymines
+645: Sokröxngure Tunarmösmlo, Strongcontrols the Impervious Perfection
+646: Nonusnungo Uduosplu, Calledsearch the Willful Sculptures
+647: Okumozod Tudo Kod, Singmothers the Tresses of Knighting
+648: Uthracobim, Sculptedjewel
+649: Furgigzasit, The Pulpy Knives
+650: Sedme Rushan, The Murk of Caverns
+651: Asmrarsmuslo, Lashrakes
+652: Vucarngotol, Urnghosts
+653: Sedmegujeg Saquonomar, Murkytunneled the Faint Abyss
+654: Råshrakust, Diedtomb
+655: Oneimeri, Boneashes
+656: Aspâdunu, Cavernskulls
+657: Losisrakust, The Faint Tomb
+658: Orgu Ozran, The Grave of Shades
+659: Ibrukngalák, Ashenabyss
+660: Tustongtostra, Orangesprays
+661: Liquenauyira, Pristinebrew
+662: Lèma Minaro, The Hill of Crows
+663: Kedvicu, Seasonsnarls
+664: Osokusêk Lasut Ongox, Crowesteem the Torches of Saffron
+665: Shotom Alak, The Tornado of Aces
+666: Eÿivafe, Gleamyells
+667: Idataiyilo Wulemaosime, Splattereddrive the Climactic Eagle
+668: Imase Enore, The Bravery of Right
+669: Zilarwur Tegism Lasiv, Championstood the Root of Tulips
+670: Titthalbungek Rimtar Kizbiz, Playfullizards the Castle of Deer
+
+Outdoor Animal Populations (Including Undead)
+
+	Unnumbered ants
+	Unnumbered beetles
+	Unnumbered bumblebees
+	Unnumbered honey bees
+	Unnumbered lice
+	Unnumbered slugs
+	Unnumbered snails
+	Unnumbered termites
+	Unnumbered thrips
+	Unnumbered ticks
+	Unnumbered worms
+	Unnumbered leeches
+	Unnumbered moon snails
+	28439358 flies
+	28367386 mosquitos
+	17460654 acorn flies
+	4157225 tullimonstrum
+	3619243 mussels
+	3446208 giant sponges
+	3426640 horseshoe crabs
+	3345440 nautiluses
+	3321080 oysters
+	3183040 crabs
+	3059658 bat rays

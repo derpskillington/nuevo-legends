@@ -9,8 +9,78 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { DatabaseSync } = require('node:sqlite');
 
+// Python runs the importer as a subprocess (fallback path). macOS/Linux use
+// `python3`; Windows installs as `python`, so the launcher sets PYTHON_BIN=python.
+// Set IMPORTER=python to force the Python path even when the JS importer works.
+const PYTHON_BIN = process.env.PYTHON_BIN || 'python3';
+const FORCE_PYTHON = process.env.IMPORTER === 'python';
+
+// Native JS importer (tools/importer.js) — tried first; on any failure the
+// server falls back to the Python subprocess below.
+let jsImporter = null;
+if (!FORCE_PYTHON) {
+  try { jsImporter = require('./tools/importer'); }
+  catch { /* fall back to Python */ }
+}
+
+/**
+ * Run the importer for an uploaded XML. Tries the native JS path first;
+ * any error (or IMPORTER=python) drops back to the Python subprocess.
+ * Resolves on success; rejects with an HttpError on total failure.
+ */
+async function runImport(xmlPath, dbPath, displayName) {
+  if (jsImporter) {
+    try {
+      jsImporter.importXmlFile(xmlPath, dbPath, displayName);
+      // verify the DB is usable before declaring success
+      const v = new DatabaseSync(dbPath, { readOnly: true });
+      v.prepare('SELECT COUNT(*) AS c FROM figures').get();
+      v.close();
+      return;
+    } catch (e) {
+      console.error('JS importer failed (%s); falling back to Python: %s',
+        xmlPath, e.message);
+      try { fs.unlinkSync(dbPath); } catch { /* may not exist */ }
+    }
+  }
+  await new Promise((resolve, reject) => {
+    const p = spawn(PYTHON_BIN, [path.join(__dirname, 'importer.py'), xmlPath, dbPath, displayName]);
+    let err = '';
+    p.stderr.on('data', d => { err += d; });
+    p.on('error', e => reject(new HttpError(500, `${PYTHON_BIN} unavailable: ` + e.message)));
+    p.on('close', code => code === 0 ? resolve() :
+      reject(new HttpError(500, 'import failed: ' + (err.split('\n').filter(Boolean).slice(-2).join(' | ') || 'exit ' + code))));
+  });
+}
+
+/** Run a companion import (plus|map|pops|history) with the same fallback. */
+async function runCompanion(kind, dbPath, tmpPath) {
+  if (jsImporter) {
+    try {
+      jsImporter.importCompanion(kind, dbPath, tmpPath);
+      return;
+    } catch (e) {
+      console.error('JS companion import failed (%s); falling back to Python: %s',
+        kind, e.message);
+    }
+  }
+  await new Promise((resolve, reject) => {
+    const p = spawn(PYTHON_BIN, [path.join(__dirname, 'importer.py'),
+                                 '--companion', kind, dbPath, tmpPath]);
+    let err = '';
+    p.stderr.on('data', d => { err += d; });
+    p.on('error', e => reject(new HttpError(500, `${PYTHON_BIN} unavailable: ` + e.message)));
+    p.on('close', code => code === 0 ? resolve() :
+      reject(new HttpError(500, 'companion import failed: ' + (err.split('\n').filter(Boolean).slice(-2).join(' | ') || 'exit ' + code))));
+  });
+}
+
 const PORT = parseInt(process.argv[2] || '8788', 10);
-const WORLD_DIR = process.argv[3] || path.join(__dirname, 'worlds');
+// Runtime data root: next to server.js in dev; next to the executable in a
+// SEA binary, where __dirname is a virtual path (tools/bundle.mjs sets the
+// __LEGENDS_SEA__ flag). argv[3] still overrides.
+const APP_DIR = globalThis.__LEGENDS_SEA__ ? path.dirname(process.execPath) : __dirname;
+const WORLD_DIR = process.argv[3] || path.join(APP_DIR, 'worlds');
 fs.mkdirSync(WORLD_DIR, { recursive: true });
 
 class HttpError extends Error {
@@ -797,14 +867,7 @@ async function handleUpload(req, res, url) {
     if (size < 100) throw new HttpError(400, 'file looks empty');
     const displayName = name.replace(/\.xml$/i, '').replace(/-legends$/i, '') || base;
     const dbPath = path.join(WORLD_DIR, id + '.db');
-    await new Promise((resolve, reject) => {
-      const p = spawn('python3', [path.join(__dirname, 'importer.py'), tmp, dbPath, displayName]);
-      let err = '';
-      p.stderr.on('data', d => { err += d; });
-      p.on('error', e => reject(new HttpError(500, 'python3 unavailable: ' + e.message)));
-      p.on('close', code => code === 0 ? resolve() :
-        reject(new HttpError(500, 'import failed: ' + (err.split('\n').filter(Boolean).slice(-2).join(' | ') || 'exit ' + code))));
-    });
+    await runImport(tmp, dbPath, displayName);
     // record the user's original filename, not the temp path
     const rw = new DatabaseSync(dbPath);
     rw.prepare('INSERT OR REPLACE INTO meta VALUES(\'source_file\', ?)').run(name);
@@ -839,15 +902,7 @@ async function handleCompanion(req, res, url, id) {
     });
     if (size < 10) throw new HttpError(400, 'file looks empty');
     handles.delete(id);
-    await new Promise((resolve, reject) => {
-      const p = spawn('python3', [path.join(__dirname, 'importer.py'),
-                                   '--companion', kind, dbPath, tmp]);
-      let err = '';
-      p.stderr.on('data', d => { err += d; });
-      p.on('error', e => reject(new HttpError(500, 'python3 unavailable: ' + e.message)));
-      p.on('close', code => code === 0 ? resolve() :
-        reject(new HttpError(500, 'companion import failed: ' + (err.split('\n').filter(Boolean).slice(-2).join(' | ') || 'exit ' + code))));
-    });
+    await runCompanion(kind, dbPath, tmp);
     jsonOut(res, 200, { ok: true, kind });
   } catch (e) {
     jsonOut(res, e.status || 500, { error: String(e.message || e) });
@@ -904,9 +959,17 @@ const server = http.createServer(async (req, res) => {
     }
     return;
   }
-  // static
-  let fp = url.pathname === '/' ? '/index.html' : url.pathname;
-  fp = path.join(__dirname, 'public', path.normalize(fp).replace(/^(\.\.[/\\])+/, ''));
+  // static — SEA binaries embed public/ (globalThis.__LEGENDS_PUBLIC__,
+  // injected by tools/bundle.mjs); dev mode reads from disk.
+  let rel = path.posix.normalize(url.pathname === '/' ? '/index.html' : url.pathname)
+    .replace(/^(\.\.[/\\])+/, '');
+  const embedded = globalThis.__LEGENDS_PUBLIC__;
+  if (embedded && embedded[rel]) {
+    res.writeHead(200, { 'content-type': MIME[path.extname(rel)] || 'application/octet-stream' });
+    res.end(embedded[rel]);
+    return;
+  }
+  const fp = path.join(__dirname, 'public', rel);
   fs.readFile(fp, (err, buf) => {
     if (err) { res.writeHead(404); res.end('not found'); return; }
     res.writeHead(200, { 'content-type': MIME[path.extname(fp)] || 'application/octet-stream' });

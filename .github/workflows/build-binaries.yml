@@ -1,0 +1,58 @@
+name: build binaries
+
+# One standalone executable per platform. SEA binaries embed the build host's
+# node, so each OS/arch MUST be built on its own runner (no cross-compiling).
+# The build host is an official nodejs.org build (>= 25, which has --build-sea);
+# distro/managed node builds are not SEA-compatible.
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: macos-latest        # Apple Silicon
+            node_arch: darwin-arm64
+            artifact: legends-explorer-macos-arm64
+          - os: ubuntu-latest
+            node_arch: linux-x64
+            artifact: legends-explorer-linux-x64
+          - os: windows-latest
+            node_arch: win-x64
+            artifact: legends-explorer-windows-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch official node (SEA-capable build host)
+        shell: bash
+        run: |
+          set -eu
+          V=26.14.0
+          A='${{ matrix.node_arch }}'
+          mkdir -p build/node26-dist
+          if [ "$A" = "win-x64" ]; then
+            curl -sL -o node.zip "https://nodejs.org/dist/v$V/node-v$V-win-x64.zip"
+            unzip -q node.zip -d nodewin
+            mv "nodewin/node-v$V-win-x64"/* build/node26-dist/
+            rm -rf node.zip nodewin
+            build/node26-dist/node.exe --version
+          else
+            curl -sL -o node.tar.xz "https://nodejs.org/dist/v$V/node-v$V-$A.tar.xz"
+            tar -xJf node.tar.xz -C build/node26-dist --strip-components=1
+            rm node.tar.xz
+            build/node26-dist/bin/node --version
+          fi
+
+      - name: Build
+        shell: bash
+        run: bash tools/build-binary.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist/legends-explorer*
+          if-no-files-found: error
