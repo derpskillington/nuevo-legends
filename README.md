@@ -4,10 +4,34 @@ Explore a Dwarf Fortress legends export: biome world map, family trees,
 civilizations, regions, sites, monsters, artifacts and the full event record —
 in a clean, modern browser UI.
 
-Runs entirely on your own machine. It has **no third-party packages** — just
-two free runtimes (Node.js and Python) that you install once.
+Runs entirely on your own machine. It has **no third-party packages** — either
+download a standalone binary (nothing to install) or use two free runtimes
+(Node.js and Python) that you install once.
 
 ---
+
+## Quick start: download a binary
+
+Every [release](https://github.com/derpskillington/nuevo-legends/releases)
+ships a standalone executable with the server and UI embedded — no Node, no
+Python, no build step:
+
+1. Download the build for your machine:
+   - **macOS (Apple Silicon):** `legends-tome-macos-arm64`
+   - **Linux (x86-64):** `legends-tome-linux-x64`
+   - **Windows (x86-64):** `legends-tome-windows-x64.exe`
+2. First run may be blocked by the OS — macOS: right-click → **Open** (or
+   `xattr -d com.apple.quarantine ./legends-tome-macos-arm64`); Windows:
+   SmartScreen → **More info** → **Run anyway**; Linux: `chmod +x` first.
+3. Run it and open <http://localhost:8788>:
+
+   ```sh
+   ./legends-tome-macos-arm64                      # worlds stored next to the binary
+   ./legends-tome-macos-arm64 9000 /path/worlds    # custom port + worlds dir
+   ```
+
+Then jump to **[3. Open it and import your world](#3-open-it-and-import-your-world)**.
+Prefer running from source (or hacking on it)? Continue below.
 
 ## Requirements
 
@@ -102,7 +126,7 @@ node --experimental-sqlite server.js
 You should see:
 
 ```
-legends explorer → http://localhost:8788  (worlds: /your/path/worlds)
+legends tome → http://localhost:8788  (worlds: /your/path/worlds)
 ```
 
 **Windows:** if the next step's import fails to find Python, start with
@@ -126,11 +150,82 @@ take a minute. When it finishes, your world opens.
 Each upload is saved to its own database under `worlds/`. Pick a different
 world any time with **"⇄ Worlds"** in the top bar.
 
+Companion exports ride along with the drop when their filenames match:
+`*-legends_plus.xml` (expanded export), a DFHack world-map CSV, a
+`*_sites_and_pops*` list, or `world_history.txt` (the chronicle).
+
 ## Stopping
 
 Press **Ctrl + C** in the terminal window to stop the server.
 
 ---
+
+## A tour of the app
+
+Once a world is imported, the top bar shows its name; **⇄ Worlds** switches
+or deletes worlds, and the search box finds figures, sites, regions,
+artifacts and civilizations by name — it also speaks the game's languages (a
+dwarven surname word like `taran` finds the matching surnames).
+
+The left nav is the whole world:
+
+1. **Overview** — population counts, ages, deadliest beings.
+2. **World Map** — biome map with regions, sites, peaks and rivers; click a
+   tile for its region, a site for its detail page.
+3. **Figures** — every named being. The filter bar above the table filters on
+   any column: name, race, role, born/died year ranges, living/dead. Click a
+   column header to sort; the list loads more as you scroll. Rows open a
+   figure page: skills, kills, wounds, family links, lifeline of events — and
+   the **⌬ View family tree** button.
+4. **The family tree** — the focused figure sits in the middle, ancestors to
+   the right, descendants to the left, spouses stacked in their column. Every
+   box shows the figure's *relationship to the focused figure* (mother,
+   grandfather, first cousin once removed, stepmother, …) under its name and
+   birth/death years, plus a circular portrait where one exists. Arrow keys
+   walk the tree (panning at its edges), **Enter** re-roots on the selected
+   figure, clicking a node re-roots too. `?gens=N` in the URL (or the "Show
+   the entire family" link) controls tree depth.
+5. **Civilizations / Regions / Sites / Creatures / Wars & Events / Artifacts /
+   Library** — same pattern: a filter bar with one control per column,
+   sortable headers, rows that open detail pages. Creatures is the
+   non-civilized list (night creatures, forgotten beasts, titans, werebeasts,
+   wild folk).
+6. **Chronicle** — the DFHack `world_history.txt` chronicle, if uploaded.
+
+Filters, sorts and page positions live in the URL, so any view is shareable;
+the back arrow on detail pages returns to the exact filtered list you came
+from.
+
+## Portraits (optional)
+
+Dwarf Fortress draws a procedural portrait for every historical figure, but
+the legends export does not contain the appearance data behind it. Legends
+Tome can recompose those portraits from the game's own sprite sheets:
+
+1. **Dump appearances from the game** (optional, but better): copy
+   `tools/portrait-dump.lua` into your DF install's `dfhack-config/scripts/`
+   folder, load the world with DFHack, and type `portrait-dump` in the DFHack
+   console. It writes `portrait-dump.json` into the game folder. Without a
+   dump, basic portraits still compose — they just lose syndrome and
+   hair/beard detail.
+2. **Install the compositor** (Python 3.11+) — the portrait rendering is by
+   Been012's [df-portrait-compositor](https://github.com/Been012/df-portrait-compositor):
+   `pip install df-portrait-compositor`
+3. **Compose**:
+
+   ```sh
+   python3 tools/portraits.py worlds/<world>.db /path/to/portrait-dump.json
+   ```
+
+   Portraits are written next to the world DB (`worlds/<id>-portraits/`),
+   cached, and appear on figure pages and in family trees. Re-run any time —
+   only changed figures recompose. Omit the dump argument for metadata-only
+   portraits.
+4. **Known limits**: composition works for dwarves, elves, humans and (in
+   part) kobolds. Goblin and most kobold sprite sheets have a geometry bug
+   upstream in the compositor, so those figures show no portrait rather than
+   a broken one. Without a matching dump, colors and faces are deterministic
+   per figure id — varied and stable, but not the game's stored values.
 
 ## Options
 
