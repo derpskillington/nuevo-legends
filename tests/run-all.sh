@@ -68,7 +68,7 @@ parity() {
 }
 
 echo "== unit tests =="
-for t in cp437 pyjson xmlparse; do
+for t in cp437 kinship pyjson xmlparse; do
   if node "tests/$t.test.js" >"$WORK/unit-$t.log" 2>&1; then
     ok "$t"
   else

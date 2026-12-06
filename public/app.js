@@ -954,12 +954,14 @@ route('/figures/:id', async ([id]) => {
 });
 
 // ---- family tree
-route('/figures/:id/tree', async ([id]) => {
-  const t = await getJSON(`/api/figures/${id}/tree`);
+route('/figures/:id/tree', async ([id], url) => {
+  const gens = url && url.searchParams.get('gens');
+  const t = await getJSON(`/api/figures/${id}/tree${gens ? '?gens=' + encodeURIComponent(gens) : ''}`);
   content.innerHTML = `
     <a class="back" href="#/figures/${id}">← ${esc(figName(id))}</a>
     <h2>Family tree of ${esc(figName(id))}</h2>
-    <div class="sub">Solid lines: parent → child. Dashed red: marriage/partnership. Click a node — or use <span class="kbd">←</span><span class="kbd">↑</span><span class="kbd">→</span><span class="kbd">↓</span> to move through the tree and <span class="kbd">Enter</span> to re-root on the selected figure.</div>
+    <div class="sub">Solid arrows: parent → child. Dashed red: marriage/partnership. Click a node, or use <span class="kbd">←</span><span class="kbd">↑</span><span class="kbd">→</span><span class="kbd">↓</span> to travel the tree — at its edges the arrows pan the view — and <span class="kbd">Enter</span> to re-root on the selected figure.</div>
+    ${t.family && t.family.total > t.nodes.length ? `<div class="sub" style="margin-top:6px">Showing ${t.nodes.length.toLocaleString()} of ${t.family.total.toLocaleString()} people in this family (depth ${t.family.gens} generations). <a href="#/figures/${id}/tree?gens=99">Show the entire family</a></div>` : ''}
     <div id="treewrap"></div>`;
   drawTree(t);
 });
@@ -978,6 +980,9 @@ function drawTree(t) {
     if (!spouseOf.has(s.b)) spouseOf.set(s.b, new Set());
     spouseOf.get(s.a).add(s.b); spouseOf.get(s.b).add(s.a);
   }
+
+  // Relationship of each node to the focused figure (third line of the box)
+  const kin = computeKinship(t);
 
   // generation levels: BFS from focus over parent/child edges; spouses share level
   const level = new Map([[t.focus, 0]]);
@@ -1025,8 +1030,11 @@ function drawTree(t) {
     inLv.forEach((id, i) => order.set(id, i));
   }
 
-  const W = 160, H = 46, GX = 18, GY = 78;
-  // group ids by generation, ordered left→right — reused for layout and arrow-key navigation
+  // Horizontal generations, like a paper family chart: focus in the middle
+  // column, ancestors to the right, descendants to the left; spouses stacked
+  // adjacently in their column. Generous column/row gaps leave room for the
+  // elbow connectors.
+  const NW = 200, NH = 72, STEP = 340, ROWH = 102;
   const byLevel = new Map();
   for (const id of nodes.keys()) {
     const L = level.get(id);
@@ -1034,53 +1042,84 @@ function drawTree(t) {
     byLevel.get(L).push(id);
   }
   for (const arr of byLevel.values()) arr.sort((a, b) => order.get(a) - order.get(b));
+  const cols = new Map();
+  for (const [L, arr] of byLevel) {
+    const col = -L;
+    if (!cols.has(col)) cols.set(col, []);
+    const out = cols.get(col), used = new Set();
+    for (const id of arr) {
+      if (used.has(id)) continue;
+      out.push(id); used.add(id);
+      const sp = [...(spouseOf.get(id) || [])].find(s => level.get(s) === L && !used.has(s));
+      if (sp) { out.push(sp); used.add(sp); }
+    }
+  }
   const pos = new Map();
-  for (const [L, arr] of byLevel) arr.forEach((id, i) => pos.set(id, { x: i * (W + GX), y: L * (H + GY) }));
-  const xs = [...pos.values()].map(p => p.x);
-  const ys = [...pos.values()].map(p => p.y);
-  const minX = Math.min(...xs), maxX = Math.max(...xs);
-  const minY = Math.min(...ys), maxY = Math.max(...ys);
-  const svgW = maxX - minX + W + 40, svgH = maxY - minY + H + 40;
+  for (const [col, arr] of cols) arr.forEach((id, i) => pos.set(id, { x: col * STEP, y: i * ROWH }));
+  const xs = [...pos.values()].map(p => p.x), ys = [...pos.values()].map(p => p.y);
+  const minX = Math.min(...xs), minY = Math.min(...ys);
+  const svgW = Math.max(...xs) - minX + NW + 80, svgH = Math.max(...ys) - minY + NH + 80;
+  const wrap = $('#treewrap');
+  // Clamp the layout shift so the focus node can actually be centered on
+  // first paint even when the canvas is narrower or shorter than the viewport
+  const cw = wrap.clientWidth || 800, ch = wrap.clientHeight || 400;
+  const fx = pos.get(t.focus).x - minX, fy = pos.get(t.focus).y - minY;
+  const clampS = (v, lo, hi) => (hi < lo ? 40 : Math.min(Math.max(v, lo), hi));
+  const SX = clampS(40, cw / 2 - NW / 2 - fx, svgW - cw / 2 - NW / 2 - fx);
+  const SY = clampS(40, ch / 2 - NH / 2 - fy, svgH - ch / 2 - NH / 2 - fy);
+  const el = id => { const p = pos.get(id); return { x: p.x - minX + SX, y: p.y - minY + SY }; };
 
-  const el = id => {
-    const p = pos.get(id);
-    return { x: p.x - minX + 20, y: p.y - minY + 20 };
-  };
-  const sexCls = n => n.sex === 'F' ? 'f' : 'm';
   const nodeSvg = [...nodes.values()].map(n => {
     const { x, y } = el(n.id);
     const focus = n.id === t.focus;
-    const fill = focus ? '#2a2412' : (n.civilized ? '#182230' : '#241820');
-    const stroke = focus ? 'var(--accent)' : (RACE_COLORS[n.race] || 'var(--border)');
+    const fill = focus ? '#fbf3da' : (n.civilized ? '#e9edfb' : '#f5e7f0');
+    const dash = n.civilized ? '' : ' stroke-dasharray="5 3"';
     const life = n.deathYear == null ? '' : `†${n.deathYear}`;
-    return `<g class="tnode ${sexCls(n)} ${focus ? 'focus' : ''}" data-id="${n.id}" onclick="location.hash='#/figures/${n.id}/tree'">
-      <rect x="${x}" y="${y}" width="${W}" height="${H}" fill="${fill}" stroke="${stroke}"></rect>
-      <text class="name" x="${x + 10}" y="${y + 19}">${esc(n.name.length > 22 ? n.name.slice(0, 21) + '…' : n.name)}</text>
-      <text class="meta" x="${x + 10}" y="${y + 34}">${n.sex === 'F' ? '♀' : '♂'} b.${n.birthYear ?? '?'}${life ? ' ' + life : ''} ${n.civilized ? '' : '· wild'}</text>
+    const nm = n.name.length > 24 ? n.name.slice(0, 23) + '…' : n.name;
+    const rel = kin.get(n.id) || '';
+    return `<g class="tnode ${focus ? 'focus' : ''}" data-id="${n.id}" onclick="location.hash='#/figures/${n.id}/tree'">
+      <rect x="${x}" y="${y}" width="${NW}" height="${NH}" rx="10" fill="${fill}"${dash}></rect>
+      <text class="name" x="${x + NW / 2}" y="${y + 22}" text-anchor="middle">${esc(nm)}</text>
+      <text class="meta" x="${x + NW / 2}" y="${y + 39}" text-anchor="middle">${n.sex === 'F' ? '♀' : '♂'} b.${n.birthYear ?? '?'}${life ? ' ' + life : ''}${n.civilized ? '' : ' · wild'}</text>
+      <text class="rel" x="${x + NW / 2}" y="${y + 56}" text-anchor="middle">${esc(rel)}</text>
     </g>`;
   }).join('');
 
+  // Orthogonal parent→child elbows with arrowheads; entry points staggered so
+  // a child with two parents receives two distinct arrows.
+  const parentsByChild = new Map();
+  for (const e of t.edges) {
+    if (!parentsByChild.has(e.to)) parentsByChild.set(e.to, []);
+    parentsByChild.get(e.to).push(e.from);
+  }
   const edgeSvg = t.edges.map(e => {
     if (!pos.has(e.from) || !pos.has(e.to)) return '';
-    const a = el(e.from), b = el(e.to);
-    const mx = (a.x + b.x) / 2;
-    return `<path class="tedge child" d="M ${a.x + W / 2} ${a.y + H} C ${a.x + W / 2} ${a.y + H + GY / 2}, ${b.x + W / 2} ${b.y - GY / 2}, ${b.x + W / 2} ${b.y}"></path>`;
+    const a = el(e.from), b = el(e.to);            // a = parent, b = child
+    const toRight = b.x > a.x;
+    const sx = toRight ? a.x + NW : a.x;
+    const ex = toRight ? b.x : b.x + NW;
+    const sib = parentsByChild.get(e.to), k = sib.indexOf(e.from);
+    const ey = b.y + NH / 2 + (k - (sib.length - 1) / 2) * 12;
+    const midX = (sx + ex) / 2;
+    return `<path class="tedge child" marker-end="url(#tarrow)" d="M ${sx} ${a.y + NH / 2} H ${midX} V ${ey} H ${ex}"></path>`;
   }).join('');
   const spouseSvg = t.spouseEdges.map(s => {
     if (!pos.has(s.a) || !pos.has(s.b)) return '';
     const a = el(s.a), b = el(s.b);
-    if (a.y !== b.y) return `<path class="tedge spouse" d="M ${a.x + W / 2} ${a.y + H / 2} L ${b.x + W / 2} ${b.y + H / 2}"></path>`;
-    const lft = a.x < b.x ? a : b, rgt = a.x < b.x ? b : a;
-    return `<line class="tedge spouse" x1="${lft.x + W}" y1="${lft.y + H / 2}" x2="${rgt.x}" y2="${rgt.y + H / 2}"></line>`;
+    if (a.x !== b.x) return `<path class="tedge spouse" d="M ${a.x + NW / 2} ${a.y + NH / 2} L ${b.x + NW / 2} ${b.y + NH / 2}"></path>`;
+    const top = a.y < b.y ? a : b, bot = a.y < b.y ? b : a;
+    return `<line class="tedge spouse" x1="${top.x + NW / 2}" y1="${top.y + NH}" x2="${bot.x + NW / 2}" y2="${bot.y}"></line>`;
   }).join('');
 
-  const wrap = $('#treewrap');
-  wrap.innerHTML = `<svg id="tree" width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}">${edgeSvg}${spouseSvg}${nodeSvg}</svg>`;
+  wrap.innerHTML = `<svg id="tree" width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}">
+    <defs><marker id="tarrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#8a8fd9"></path></marker></defs>
+    ${edgeSvg}${spouseSvg}${nodeSvg}</svg>`;
   wrap.tabIndex = 0;
   wrap.setAttribute('role', 'application');
-  wrap.setAttribute('aria-label', 'Family tree. Use arrow keys to move between figures, Enter to re-root on the selected figure.');
+  wrap.setAttribute('aria-label', 'Family tree. Use arrow keys to move between figures; at the tree edges they pan the view. Enter re-roots on the selected figure.');
 
-  // keyboard cursor: starts on the focused figure, traverses the tree in all four directions
+  // keyboard cursor: starts on the focused figure, traverses the tree in all
+  // four directions; at the tree's edges the arrows pan the viewport instead
   let selId = nodes.has(t.focus) ? t.focus : [...nodes.keys()][0];
   const paintSel = () => {
     for (const g of wrap.querySelectorAll('.tnode.sel')) g.classList.remove('sel');
@@ -1089,26 +1128,28 @@ function drawTree(t) {
   const reveal = id => {
     const { x, y } = el(id), pad = 24;
     if (x < wrap.scrollLeft + pad) wrap.scrollLeft = x - pad;
-    else if (x + W > wrap.scrollLeft + wrap.clientWidth - pad) wrap.scrollLeft = x + W - wrap.clientWidth + pad;
+    else if (x + NW > wrap.scrollLeft + wrap.clientWidth - pad) wrap.scrollLeft = x + NW - wrap.clientWidth + pad;
     if (y < wrap.scrollTop + pad) wrap.scrollTop = y - pad;
-    else if (y + H > wrap.scrollTop + wrap.clientHeight - pad) wrap.scrollTop = y + H - wrap.clientHeight + pad;
+    else if (y + NH > wrap.scrollTop + wrap.clientHeight - pad) wrap.scrollTop = y + NH - wrap.clientHeight + pad;
   };
-  const closestX = (ids, x) => ids.reduce((best, id) => {
-    const d = Math.abs(el(id).x - x), bd = Math.abs(el(best).x - x);
-    return d < bd || (d === bd && (order.get(id) ?? 999) < (order.get(best) ?? 999)) ? id : best;
-  });
-  // ←/→ walk the same generation; ↑/↓ step a generation, preferring a real parent/child and
-  // falling back to the nearest figure horizontally so the cursor never dead-ends
+  // ←/→ step a generation column (right = ancestors, preferring a real parent;
+  // left = descendants, preferring a real child), landing on the nearest node
+  // vertically; ↑/↓ walk the current column top to bottom.
   const move = (id, dx, dy) => {
     const L = level.get(id);
     if (dy === 0) {
-      const arr = byLevel.get(L) || [], i = arr.indexOf(id), ni = i + dx;
-      return i >= 0 && ni >= 0 && ni < arr.length ? arr[ni] : id;
+      const target = L - dx;
+      const arr = byLevel.get(target);
+      if (!arr || !arr.length) return id;
+      const kin = [...(dx > 0 ? parentOf.get(id) || [] : childrenOf.get(id) || [])]
+        .filter(k => level.get(k) === target);
+      const pick = kin.length ? kin : arr;
+      const y0 = pos.get(id).y;
+      return pick.reduce((best, k) => Math.abs(pos.get(k).y - y0) < Math.abs(pos.get(best).y - y0) ? k : best, pick[0]);
     }
-    const arr = byLevel.get(L + dy);
-    if (!arr || !arr.length) return id;
-    const kin = [...(dy < 0 ? parentOf.get(id) || [] : childrenOf.get(id) || [])].filter(k => level.get(k) === L + dy);
-    return closestX(kin.length ? kin : arr, el(id).x);
+    const arr = byLevel.get(L) || [];
+    const i = arr.indexOf(id), ni = i + dy;
+    return i >= 0 && ni >= 0 && ni < arr.length ? arr[ni] : id;
   };
   wrap.addEventListener('keydown', e => {
     const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
@@ -1116,6 +1157,7 @@ function drawTree(t) {
       e.preventDefault();
       const nid = move(selId, dir[0], dir[1]);
       if (nid !== selId) { selId = nid; paintSel(); reveal(nid); }
+      else { wrap.scrollLeft += dir[0] * 96; wrap.scrollTop += dir[1] * 96; }
     } else if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       location.hash = `#/figures/${selId}/tree`;
@@ -1125,12 +1167,18 @@ function drawTree(t) {
     }
   });
 
-  // centre the focused figure so ancestors above and descendants below are reachable
+  // centre the focused figure so ancestors right and descendants left are reachable
   const fc = el(t.focus);
-  wrap.scrollLeft = Math.max(0, fc.x + W / 2 - wrap.clientWidth / 2);
-  wrap.scrollTop = Math.max(0, fc.y + H / 2 - wrap.clientHeight / 2);
+  wrap.scrollLeft = Math.max(0, fc.x + NW / 2 - wrap.clientWidth / 2);
+  wrap.scrollTop = Math.max(0, fc.y + NH / 2 - wrap.clientHeight / 2);
   paintSel();
   wrap.focus({ preventScroll: true });
+  // re-centre once with settled layout dimensions (first paint can measure
+  // the wrap before flexbox/scrollbars finalise its size)
+  requestAnimationFrame(() => {
+    wrap.scrollLeft = Math.max(0, fc.x + NW / 2 - wrap.clientWidth / 2);
+    wrap.scrollTop = Math.max(0, fc.y + NH / 2 - wrap.clientHeight / 2);
+  });
 }
 
 // ---- civilizations

@@ -618,11 +618,16 @@ const routes = {
              identities, relations, wounds, offices };
   },
 
-  'GET /api/figures/:id/tree': (p) => {
+  'GET /api/figures/:id/tree': (p, url) => {
     const focus = Number(p.id);
     const nodes = new Map();
     const edges = [];
-    const maxGen = 4;
+    // generation depth is client-requestable; 99 = the whole connected
+    // family. A node budget keeps pathological families from freezing the
+    // browser; the response reports the true family size so truncation is
+    // never silent.
+    const maxGen = Math.min(Math.max(parseInt(url.searchParams.get('gens') || '99', 10) || 99, 1), 40);
+    const NODE_BUDGET = 30000;
     function addNode(id) {
       if (nodes.has(id)) return nodes.get(id);
       const f = one(`SELECT id,name,race_display AS raceDisplay,sex,birth_year AS birthYear,
@@ -649,7 +654,7 @@ const routes = {
     // ancestors upward
     let frontier = [focus];
     const genOf = new Map([[focus, 0]]);
-    for (let gen = 0; gen < maxGen && frontier.length; gen++) {
+    for (let gen = 0; gen < maxGen && frontier.length && nodes.size <= NODE_BUDGET; gen++) {
       const next = [];
       for (const id of frontier) {
         for (const r of parentsOf(id)) {
@@ -664,7 +669,7 @@ const routes = {
     // descendants downward
     frontier = [focus];
     const downGen = new Map([[focus, 0]]);
-    for (let gen = 0; gen < maxGen && frontier.length; gen++) {
+    for (let gen = 0; gen < maxGen && frontier.length && nodes.size <= NODE_BUDGET; gen++) {
       const next = [];
       for (const id of frontier) {
         for (const r of childrenOf(id)) {
@@ -713,9 +718,30 @@ const routes = {
         }
       }
     }
-    return { focus, nodes: [...nodes.values()], edges: uniqEdges, spouseEdges, partners: [...partners] };
+    // unrestricted connected-family size so the UI can surface truncation
+    let familyTotal = nodes.size;
+    {
+      const par = new Map(), chi = new Map(), spo = new Map();
+      const add = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
+      for (const r of q('SELECT figure_id, target_id, link_type FROM figure_links')) {
+        if (r.link_type === 'mother' || r.link_type === 'father') add(par, r.figure_id, r.target_id);
+        if (r.link_type === 'child') { add(chi, r.figure_id, r.target_id); add(par, r.target_id, r.figure_id); }
+        if (r.link_type.includes('spouse') || r.link_type === 'lover') { add(spo, r.figure_id, r.target_id); add(spo, r.target_id, r.figure_id); }
+      }
+      const seen = new Set([focus]);
+      let up = [focus], down = [focus];
+      for (let g = 0; g < 40 && (up.length || down.length); g++) {
+        const nu = [], nd = [];
+        for (const x of up) for (const pid of par.get(x) || []) if (!seen.has(pid)) { seen.add(pid); nu.push(pid); }
+        for (const x of down) for (const cid of chi.get(x) || []) if (!seen.has(cid)) { seen.add(cid); nd.push(cid); }
+        up = nu; down = nd;
+      }
+      for (const x of [...seen]) for (const s of spo.get(x) || []) if (!seen.has(s)) seen.add(s);
+      familyTotal = seen.size;
+    }
+    return { focus, nodes: [...nodes.values()], edges: uniqEdges, spouseEdges, partners: [...partners],
+             family: { total: familyTotal, gens: maxGen, shown: nodes.size } };
   },
-
   'GET /api/sites': (p, url) => {
     const SORTS = {
       name: ['s.name COLLATE NOCASE'],

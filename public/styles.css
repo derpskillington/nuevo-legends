@@ -200,22 +200,19 @@ table.list tr.click:hover td { background: var(--surface2); }
 #treewrap { overflow: auto; max-height: calc(100vh - 220px); min-height: 320px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg2); }
 #tree { display: block; }
 .tnode { cursor: pointer; }
-.tnode rect { rx: 8; stroke-width: 1.5; }
-.tnode.m rect { stroke: #5a8ab0; }
-.tnode.f rect { stroke: #b07a5a; }
+.tnode rect { stroke: #6a6fc0; stroke-width: 1.5; }
 .tnode.focus rect { stroke: var(--accent); stroke-width: 2.5; }
 .tnode.sel rect { stroke: var(--accent2); stroke-width: 3.5; }
 .tnode.sel { filter: drop-shadow(0 0 5px var(--accent2)); }
 #treewrap:focus-visible { outline: 2px solid var(--accent2); outline-offset: -2px; }
 .kbd { display: inline-block; min-width: 16px; padding: 0 5px; margin: 0 1px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; background: var(--surface); font-family: var(--mono); font-size: 11px; text-align: center; color: var(--fg); }
-.tnode text { font-family: var(--font); fill: var(--fg); pointer-events: none; }
-.tnode .name { font-size: 12px; font-weight: 600; }
-.tnode .meta { font-size: 10px; fill: var(--muted); }
-.tnode:hover rect { filter: brightness(1.35); }
-.tedge { stroke: var(--border); stroke-width: 1.5; fill: none; }
-.tedge.child { stroke: #3f5068; }
+.tnode text { font-family: var(--font); fill: #232848; pointer-events: none; }
+.tnode .name { font-size: 12.5px; font-weight: 600; }
+.tnode .meta { font-size: 10px; fill: #5a5f7a; }
+.tnode .rel { font-size: 10px; fill: #6b5f8a; font-style: italic; }
+.tnode:hover rect { stroke-width: 2.5; }
+.tedge { stroke: #8a8fd9; stroke-width: 1.5; fill: none; }
 .tedge.spouse { stroke: var(--danger); stroke-dasharray: 4 3; }
-.tedge.ancestor { stroke: #3f5068; }
 
 /* toolbar row */
 .toolbar { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; align-items: center; }
