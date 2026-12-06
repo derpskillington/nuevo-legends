@@ -327,7 +327,7 @@ route('/overview', async () => {
 route('/map', async (params, url) => {
   const m = await getJSON('/api/map');
   if (m.compact) return drawBiomeMap(m, url.searchParams.get('focus'), url.searchParams.get('n'));
-  const regions = await getJSON('/api/regions');
+  const regions = (await getJSON('/api/regions')).regions;
   const byId = Object.fromEntries(regions.map(r => [r.id, r]));
   content.innerHTML = `
     <h2>World Map</h2>
@@ -704,34 +704,35 @@ function drawMap(m, regionById) {
   });
 }
 
+// ---- back-navigation memory ----
+// Detail pages' back arrow returns to the exact list URL the user came from
+// (filters and sort included) instead of a reset one. Each list route
+// registers itself as the return target for the detail pages it links to;
+// sessionStorage keeps it per tab and survives reloads.
+function rememberBack(key) {
+  try { sessionStorage.setItem('legends.back.' + key, location.hash); } catch { /* storage off */ }
+}
+function backHref(key, fallback) {
+  try { const v = sessionStorage.getItem('legends.back.' + key); if (v) return v; } catch { /* ignore */ }
+  return fallback;
+}
 // ---- figures list
 route('/figures', async (params, url) => {
-  const race = url.searchParams.get('race') || '';
-  const q = url.searchParams.get('q') || '';
-  const alive = url.searchParams.get('alive') || '';
-  const sort = url.searchParams.get('sort') || '';
-  const dir = url.searchParams.get('dir') === 'desc' ? 'desc' : 'asc';
-  const base = `/api/figures?civilized=1&race=${encodeURIComponent(race)}&q=${encodeURIComponent(q)}&alive=${alive}&sort=${encodeURIComponent(sort)}&dir=${dir}`;
+  rememberBack('figure');
+  const { sort, dir } = readSort(url);
+  const p = qsFrom(url, FIG_KEYS);
+  p.set('civilized', '1'); p.set('sort', sort); p.set('dir', dir);
+  const base = `/api/figures?${p}`;
   const d = await getJSON(`${base}&limit=300`);
   const races = (await getJSON('/api/world')).races.filter(r => ['DWARF', 'HUMAN', 'ELF', 'GOBLIN'].includes(r.race));
   content.innerHTML = `
     <h2>Historical Figures</h2>
     <div class="sub">Every being the legends remember by name.</div>
-    <div class="toolbar">
-      <input id="fq" placeholder="Filter by name…" value="${esc(q)}">
-      <select id="frace"><option value="">All peoples</option>${races.map(r => `<option ${r.race === race ? 'selected' : ''} value="${r.race}">${esc(r.raceDisplay)} (${r.count})</option>`).join('')}</select>
-      <select id="falive"><option value="">Living &amp; dead</option><option value="1" ${alive ? 'selected' : ''}>Living only</option></select>
-      <span class="count">${d.total} figures</span>
-    </div>
+    ${fBar(figFilters(races, d.options), url)}
+    <div class="toolbar"><span class="count">${d.total} figures</span></div>
     ${figTable(d.figures, { sort, dir })}`;
-  const reload = () => {
-    const p = new URLSearchParams({ civilized: '1', race: $('#frace').value, q: $('#fq').value, alive: $('#falive').value, sort, dir });
-    location.hash = `#/figures?${p}`;
-  };
-  $('#fq').addEventListener('keydown', e => { if (e.key === 'Enter') reload(); });
-  $('#frace').addEventListener('change', reload);
-  $('#falive').addEventListener('change', reload);
-  bindSort(sort, dir, '#/figures', { civilized: '1', race, q, alive });
+  bindFBar('#/figures', { civilized: '1', sort, dir });
+  bindSort(sort, dir, '#/figures', Object.fromEntries(qsFrom(url, FIG_KEYS)));
   attachFigPager(base, 300, d.figures.length, d.total);
 });
 
@@ -767,6 +768,74 @@ function readSort(url) {
     sort: url.searchParams.get('sort') || '',
     dir: url.searchParams.get('dir') === 'desc' ? 'desc' : 'asc',
   };
+}
+
+// ---- list filter bar ----
+// Per-column filter controls shared by the list routes. One entry per
+// filterable column: { k, label, type: 'text'|'select'|'range', options?, ph? }.
+// Values live in URL search params (shareable, back-button safe); editing a
+// control re-renders the route. `keep` carries params that must survive
+// (sort, dir, civilized, type…).
+function fBar(filters, url) {
+  const val = k => url.searchParams.get(k) || '';
+  const opt = o => (typeof o === 'string' ? { v: o, l: o } : o);
+  const ctl = f => {
+    if (f.type === 'select') {
+      const cur = val(f.k);
+      return `<select data-fk="${f.k}" aria-label="${esc(f.label)} filter"><option value="">All</option>${
+        (f.options || []).map(o => { const { v, l } = opt(o); return `<option ${v === cur ? 'selected' : ''} value="${esc(v)}">${esc(l)}</option>`; }).join('')}</select>`;
+    }
+    if (f.type === 'range')
+      return `<span class="frange"><input type="number" data-fk="${f.k}_min" value="${esc(val(f.k + '_min'))}" placeholder="min" aria-label="${esc(f.label)} minimum"><span>–</span><input type="number" data-fk="${f.k}_max" value="${esc(val(f.k + '_max'))}" placeholder="max" aria-label="${esc(f.label)} maximum"></span>`;
+    return `<input type="text" data-fk="${f.k}" value="${esc(val(f.k))}" placeholder="${esc(f.ph || f.label)}" aria-label="${esc(f.label)} filter">`;
+  };
+  const dirty = filters.some(f => (f.type === 'range' ? val(f.k + '_min') || val(f.k + '_max') : val(f.k)));
+  return `<div class="toolbar fbar">${
+    filters.map(f => `<label class="f"><span>${esc(f.label)}</span>${ctl(f)}</label>`).join('')
+  }${dirty ? '<button data-fclear>Clear filters</button>' : ''}</div>`;
+}
+
+// Wire a rendered .fbar: any change (or Enter in a text box) re-renders the
+// route with the filter params; Clear drops them, keeping `keep`.
+function bindFBar(path, keep) {
+  const bar = content.querySelector('.fbar');
+  if (!bar) return;
+  const go = clear => {
+    const p = new URLSearchParams();
+    for (const [k, v] of Object.entries(keep || {})) if (v !== '' && v != null) p.set(k, v);
+    if (!clear) for (const el of bar.querySelectorAll('[data-fk]')) {
+      const v = el.value.trim();
+      if (v) p.set(el.dataset.fk, v);
+    }
+    const qs = p.toString();
+    location.hash = qs ? `${path}?${qs}` : path;
+  };
+  bar.addEventListener('change', () => go(false));
+  bar.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); go(false); }
+  });
+  bar.querySelector('[data-fclear]')?.addEventListener('click', () => go(true));
+}
+
+// Query string carrying only the listed keys that are present in `url`.
+function qsFrom(url, keys) {
+  const p = new URLSearchParams();
+  for (const k of keys) { const v = url.searchParams.get(k); if (v) p.set(k, v); }
+  return p;
+}
+const emptyRow = n => `<tr><td colspan="${n}" class="muted">Nothing found.</td></tr>`;
+
+// Filter spec + URL keys for the figure-backed lists (figures, creatures).
+const FIG_KEYS = ['race', 'q', 'alive', 'role', 'born_min', 'born_max', 'died_min', 'died_max'];
+function figFilters(races, options) {
+  return [
+    { k: 'q', label: 'Name', type: 'text', ph: 'name contains…' },
+    { k: 'race', label: 'Race', type: 'select', options: races.map(r => ({ v: r.race, l: `${r.raceDisplay} (${r.count})` })) },
+    { k: 'role', label: 'Role', type: 'select', options: (options && options.role) || [] },
+    { k: 'born', label: 'Born', type: 'range' },
+    { k: 'died', label: 'Died', type: 'range' },
+    { k: 'alive', label: 'Status', type: 'select', options: [{ v: '1', l: 'Living only' }, { v: 'dead', l: 'Dead only' }] },
+  ];
 }
 
 // ---- Dwarven surname gloss (public/langdict.js — generated from the game's
@@ -901,8 +970,9 @@ route('/figures/:id', async ([id]) => {
   const noFamily = !parents.length && !partners.length && !kids.length;
 
   content.innerHTML = `
-    <a class="back" href="#/figures">← Figures</a>
+    <a class="back" href="${backHref('figure', '#/figures')}">← Figures</a>
     <div class="figure-head">
+      ${d.portrait ? `<img class="portrait" src="${apiUrl('/api/portraits/' + f.id)}" alt="Composed portrait of ${esc(f.name)}">` : ''}
       <h2>${f.sex === 'F' ? '♀' : f.sex === 'M' ? '♂' : '∗'} ${esc(f.name)}${nameGloss(f)}</h2>
       ${raceChip(f.race, f.raceDisplay)}
       ${f.associatedType ? `<span class="chip">${esc(f.associatedType.toLowerCase())}</span>` : ''}
@@ -983,6 +1053,7 @@ function drawTree(t) {
 
   // Relationship of each node to the focused figure (third line of the box)
   const kin = computeKinship(t);
+  const pics = new Set(t.portraitIds || []);
 
   // generation levels: BFS from focus over parent/child edges; spouses share level
   const level = new Map([[t.focus, 0]]);
@@ -1034,7 +1105,7 @@ function drawTree(t) {
   // column, ancestors to the right, descendants to the left; spouses stacked
   // adjacently in their column. Generous column/row gaps leave room for the
   // elbow connectors.
-  const NW = 200, NH = 72, STEP = 340, ROWH = 102;
+  const NW = 240, NH = 72, STEP = 340, ROWH = 102;
   const byLevel = new Map();
   for (const id of nodes.keys()) {
     const L = level.get(id);
@@ -1075,13 +1146,25 @@ function drawTree(t) {
     const fill = focus ? '#fbf3da' : (n.civilized ? '#e9edfb' : '#f5e7f0');
     const dash = n.civilized ? '' : ' stroke-dasharray="5 3"';
     const life = n.deathYear == null ? '' : `†${n.deathYear}`;
-    const nm = n.name.length > 24 ? n.name.slice(0, 23) + '…' : n.name;
+    const nm = n.name.length > 22 ? n.name.slice(0, 21) + '…' : n.name;
     const rel = kin.get(n.id) || '';
+    const relTrunc = rel.length > 28 ? rel.slice(0, 27) + '…' : rel;
+    const glyph = n.sex === 'F' ? '♀' : n.sex === 'M' ? '♂' : '∗';
+    const tx = x + 80;
+    // Circular portrait slot on the left of every node: the composed PNG
+    // when the figure has one, a flat sex-glyph disc when it does not.
+    const pic = pics.has(n.id)
+      ? `<clipPath id="tclip-${n.id}"><circle cx="${x + 40}" cy="${y + 36}" r="28"></circle></clipPath>` +
+        `<image href="${apiUrl('/api/portraits/' + n.id)}" x="${x + 12}" y="${y + 8}" width="56" height="56"` +
+        ` clip-path="url(#tclip-${n.id})" preserveAspectRatio="xMidYMid slice"></image>`
+      : `<circle cx="${x + 40}" cy="${y + 36}" r="28" fill="#cdd3e6"></circle>` +
+        `<text class="glyph" x="${x + 40}" y="${y + 43}" text-anchor="middle">${glyph}</text>`;
     return `<g class="tnode ${focus ? 'focus' : ''}" data-id="${n.id}" onclick="location.hash='#/figures/${n.id}/tree'">
       <rect x="${x}" y="${y}" width="${NW}" height="${NH}" rx="10" fill="${fill}"${dash}></rect>
-      <text class="name" x="${x + NW / 2}" y="${y + 22}" text-anchor="middle">${esc(nm)}</text>
-      <text class="meta" x="${x + NW / 2}" y="${y + 39}" text-anchor="middle">${n.sex === 'F' ? '♀' : '♂'} b.${n.birthYear ?? '?'}${life ? ' ' + life : ''}${n.civilized ? '' : ' · wild'}</text>
-      <text class="rel" x="${x + NW / 2}" y="${y + 56}" text-anchor="middle">${esc(rel)}</text>
+      ${pic}
+      <text class="name" x="${tx}" y="${y + 22}" text-anchor="start">${esc(nm)}</text>
+      <text class="meta" x="${tx}" y="${y + 39}" text-anchor="start">${glyph} b.${n.birthYear ?? '?'}${life ? ' ' + life : ''}${n.civilized ? '' : ' · wild'}</text>
+      <text class="rel" x="${tx}" y="${y + 56}" text-anchor="start">${esc(relTrunc)}</text>
     </g>`;
   }).join('');
 
@@ -1183,19 +1266,31 @@ function drawTree(t) {
 
 // ---- civilizations
 route('/civs', async (params, url) => {
+  rememberBack('civ');
   const { sort, dir } = readSort(url);
-  const civs = await getJSON(`/api/entities?sort=${encodeURIComponent(sort)}&dir=${dir}`);
+  const KEYS = ['name', 'people', 'pop_min', 'pop_max', 'inv_min', 'inv_max'];
+  const p = qsFrom(url, KEYS); p.set('sort', sort); p.set('dir', dir);
+  const d = await getJSON(`/api/entities?${p}`);
+  const civs = d.entities;
   const CIV_COLS = [['name', 'Name'], ['people', 'People'], ['population', 'Known members'], ['involvements', 'Conflicts']];
   content.innerHTML = `
     <h2>Civilizations &amp; Peoples</h2>
     <div class="sub">Named groups — from great civic powers to kobold bands and necromancer realms. Click a column header to sort.</div>
+    ${fBar([
+      { k: 'name', label: 'Name', type: 'text', ph: 'name contains…' },
+      { k: 'people', label: 'People', type: 'select', options: (d.options && d.options.people) || [] },
+      { k: 'pop', label: 'Population', type: 'range' },
+      { k: 'inv', label: 'Conflicts', type: 'range' },
+    ], url)}
+    <div class="toolbar"><span class="count">${civs.length} groups</span></div>
     <table class="list"><thead><tr>${CIV_COLS.map(([k, l]) => srtTh(l, k, { sort, dir })).join('')}</tr></thead><tbody>
-    ${civs.map(c => `<tr class="click" onclick="location.hash='#/civs/${c.id}'">
+    ${civs.length ? civs.map(c => `<tr class="click" onclick="location.hash='#/civs/${c.id}'">
       <td><b>${esc(c.name || `unnamed group #${c.id}`)}</b></td>
       <td>${c.race ? raceChip(c.race, c.raceDisplay) : '<span class="muted">unknown</span>'}</td>
       <td class="mono">${c.population || 0}</td>
-      <td class="mono">${c.involvements || 0}</td></tr>`).join('')}</tbody></table>`;
-  bindSort(sort, dir, '#/civs', {});
+      <td class="mono">${c.involvements || 0}</td></tr>`).join('') : emptyRow(4)}</tbody></table>`;
+  bindFBar('#/civs', { sort, dir });
+  bindSort(sort, dir, '#/civs', Object.fromEntries(qsFrom(url, KEYS)));
 });
 
 route('/civs/:id', async ([id]) => {
@@ -1204,7 +1299,7 @@ route('/civs/:id', async ([id]) => {
   const popTotal = e.population || 0;
   const popBreak = (d.popBreak || []).filter(p => p.population != null).sort((a, b) => b.population - a.population).slice(0, 10);
   content.innerHTML = `
-    <a class="back" href="#/civs">← Civilizations</a>
+    <a class="back" href="${backHref('civ', '#/civs')}">← Civilizations</a>
     <div class="figure-head"><h2>${esc(e.name || civName(e.id))}</h2>${e.race ? raceChip(e.race, e.raceDisplay) : ''}<span class="chip">${d.members.length} known members</span>${popTotal ? `<span class="chip mono">pop ${popTotal}</span>` : ''}${e.type ? `<span class="chip">${esc(e.type)}</span>` : ''}</div>
     <div class="sub">Allegiances, leaders, sites and the events that shaped this people.</div>
     <div class="cols2"><div>
@@ -1228,18 +1323,29 @@ route('/civs/:id', async ([id]) => {
 
 // ---- regions
 route('/regions', async (params, url) => {
+  rememberBack('region');
   const { sort, dir } = readSort(url);
-  const rs = await getJSON(`/api/regions?sort=${encodeURIComponent(sort)}&dir=${dir}`);
+  const KEYS = ['name', 'type', 'ev_min', 'ev_max', 'si_min', 'si_max'];
+  const p = qsFrom(url, KEYS); p.set('sort', sort); p.set('dir', dir);
+  const d = await getJSON(`/api/regions?${p}`);
+  const rs = d.regions;
   const REG_COLS = [['name', 'Region'], ['type', 'Type'], ['events', 'Events'], ['sites', 'Sites']];
   content.innerHTML = `
     <h2>Regions</h2>
     <div class="sub">The lands of the world, ordered by how loudly history happened in them. Click a column header to sort.</div>
+    ${fBar([
+      { k: 'name', label: 'Region', type: 'text', ph: 'name contains…' },
+      { k: 'type', label: 'Type', type: 'select', options: (d.options && d.options.type) || [] },
+      { k: 'ev', label: 'Events', type: 'range' },
+      { k: 'si', label: 'Sites', type: 'range' },
+    ], url)}
     <div class="toolbar"><span class="count">${rs.length} regions</span></div>
     <table class="list"><thead><tr>${REG_COLS.map(([k, l]) => srtTh(l, k, { sort, dir })).join('')}</tr></thead><tbody>
-    ${rs.map(r => `<tr class="click" onclick="location.hash='#/regions/${r.id}'">
+    ${rs.length ? rs.map(r => `<tr class="click" onclick="location.hash='#/regions/${r.id}'">
       <td><span class="sw" style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${regionColor(r.type)};margin-right:8px"></span><b>${esc(r.name)}</b></td>
-      <td class="muted">${esc(r.type)}</td><td class="mono">${r.events}</td><td class="mono">${r.sites}</td></tr>`).join('')}</tbody></table>`;
-  bindSort(sort, dir, '#/regions', {});
+      <td class="muted">${esc(r.type)}</td><td class="mono">${r.events}</td><td class="mono">${r.sites}</td></tr>`).join('') : emptyRow(4)}</tbody></table>`;
+  bindFBar('#/regions', { sort, dir });
+  bindSort(sort, dir, '#/regions', Object.fromEntries(qsFrom(url, KEYS)));
 });
 
 route('/regions/:id', async ([id]) => {
@@ -1247,7 +1353,7 @@ route('/regions/:id', async ([id]) => {
   const bio = d.biome || [];
   const maxBio = bio[0]?.n || 1;
   content.innerHTML = `
-    <a class="back" href="#/regions">← Regions</a>
+    <a class="back" href="${backHref('region', '#/regions')}">← Regions</a>
     <div class="figure-head"><h2>${esc(d.region.name)}</h2>${d.region.type ? `<span class="chip">${esc(d.region.type)}</span>` : ''}${d.region.evilness ? `<span class="chip ${d.region.evilness === 'evil' ? 'evil' : d.region.evilness === 'good' ? 'good' : ''}">${esc(d.region.evilness)}</span>` : ''}<span class="chip">${d.events.length} events</span>${d.tiles ? `<span class="chip mono">${d.tiles} tiles</span>` : ''}</div>
     <div class="sub">${d.stats ? `Event centroid: tile ${d.stats.cx.toFixed(1)}, ${d.stats.cy.toFixed(1)}.` : 'Biome region — terrain and features from the world map.'}</div>
     <div class="cols2"><div>
@@ -1265,22 +1371,35 @@ route('/regions/:id', async ([id]) => {
 
 // ---- sites
 route('/sites', async (params, url) => {
+  rememberBack('site');
   const { sort, dir } = readSort(url);
-  const ss = await getJSON(`/api/sites?sort=${encodeURIComponent(sort)}&dir=${dir}`);
+  const KEYS = ['name', 'type', 'owner', 'people', 'tile', 'ev_min', 'ev_max'];
+  const p = qsFrom(url, KEYS); p.set('sort', sort); p.set('dir', dir);
+  const d = await getJSON(`/api/sites?${p}`);
+  const ss = d.sites;
   const SITE_COLS = [['name', 'Site'], ['type', 'Type'], ['owner', 'Owner'], ['people', 'People'], ['tile', 'Tile'], ['events', 'Events']];
   content.innerHTML = `
     <h2>Sites</h2>
     <div class="sub">Fortresses, towns, caves and lairs — with owners and peoples where recorded. Click a column header to sort.</div>
+    ${fBar([
+      { k: 'name', label: 'Site', type: 'text', ph: 'name contains…' },
+      { k: 'type', label: 'Type', type: 'select', options: (d.options && d.options.type) || [] },
+      { k: 'owner', label: 'Owner', type: 'text', ph: 'owner contains…' },
+      { k: 'people', label: 'People', type: 'text', ph: 'civ contains…' },
+      { k: 'tile', label: 'Tile', type: 'text', ph: 'x or x,y' },
+      { k: 'ev', label: 'Events', type: 'range' },
+    ], url)}
     <div class="toolbar"><span class="count">${ss.length} sites</span></div>
     <table class="list"><thead><tr>${SITE_COLS.map(([k, l]) => srtTh(l, k, { sort, dir })).join('')}</tr></thead><tbody>
-    ${ss.map(s => `<tr class="click" onclick="location.hash='#/sites/${s.id}'">
+    ${ss.length ? ss.map(s => `<tr class="click" onclick="location.hash='#/sites/${s.id}'">
       <td><b>${esc(s.name)}</b>${s.subname ? `<div class="small muted">${esc(s.subname)}</div>` : ''}</td>
       <td class="muted">${esc(s.type)}</td>
       <td>${esc(s.ownerName || '—')}</td>
       <td class="muted">${esc(s.civName || '—')}</td>
       <td class="mono">${s.x != null ? `${s.x},${s.y}` : '—'}</td>
-      <td class="mono">${s.events}</td></tr>`).join('')}</tbody></table>`;
-  bindSort(sort, dir, '#/sites', {});
+      <td class="mono">${s.events}</td></tr>`).join('') : emptyRow(6)}</tbody></table>`;
+  bindFBar('#/sites', { sort, dir });
+  bindSort(sort, dir, '#/sites', Object.fromEntries(qsFrom(url, KEYS)));
 });
 
 route('/sites/:id', async ([id]) => {
@@ -1290,7 +1409,7 @@ route('/sites/:id', async ([id]) => {
   const popMax = pops[0]?.n || 1;
   const structs = s.structures || [];
   content.innerHTML = `
-    <a class="back" href="#/sites">← Sites</a>
+    <a class="back" href="${backHref('site', '#/sites')}">← Sites</a>
     <div class="figure-head"><h2>${esc(s.name)}</h2>${s.subname ? `<span class="chip">${esc(s.subname)}</span>` : ''}${s.type ? `<span class="chip">${esc(s.type)}</span>` : ''}${s.x != null ? `<span class="chip mono">tile ${s.x},${s.y}</span>` : ''}${d.region ? `<span class="chip">${esc(d.region.name)}</span>` : ''}</div>
     ${s.ownerName || s.civLabel || s.parentCivName ? `<div class="sub dates">${s.ownerName ? `Ruler: <b>${esc(s.ownerName)}</b>` : ''}${s.civLabel ? ` · ${esc(s.civLabel)}` : ''}${s.parentCivName ? ` · parent: ${esc(s.parentCivName)}` : ''}</div>` : ''}
     <div class="cols2"><div>
@@ -1307,40 +1426,56 @@ route('/sites/:id', async ([id]) => {
 
 // ---- creatures
 route('/creatures', async (params, url) => {
+  rememberBack('figure');
   const { sort, dir } = readSort(url);
-  const base = `/api/figures?civilized=0&sort=${encodeURIComponent(sort)}&dir=${dir}`;
+  const p = qsFrom(url, FIG_KEYS);
+  p.set('civilized', '0'); p.set('sort', sort); p.set('dir', dir);
+  const base = `/api/figures?${p}`;
   const d = await getJSON(`${base}&limit=500`);
+  const races = (await getJSON('/api/world')).races;
   content.innerHTML = `
     <h2>Monsters, Beasts &amp; Dragons</h2>
     <div class="sub">Named creatures — night creatures, forgotten beasts, titans, werebeasts and the wild folk. Click a column header to sort.</div>
+    ${fBar(figFilters(races, d.options), url)}
     <div class="toolbar"><span class="count">${d.total} creatures</span></div>
     ${figTable(d.figures, { sort, dir })}`;
-  bindSort(sort, dir, '#/creatures', {});
+  bindFBar('#/creatures', { civilized: '0', sort, dir });
+  bindSort(sort, dir, '#/creatures', Object.fromEntries(qsFrom(url, FIG_KEYS)));
   attachFigPager(base, 500, d.figures.length, d.total);
 });
 
 // ---- wars / collections
 route('/wars', async (params, url) => {
+  rememberBack('war');
   const type = url.searchParams.get('type') || 'war';
   const types = ['war', 'battle', 'site conquered', 'beast attack', 'abduction', 'theft', 'persecution', 'duel', 'journey', 'ceremony', 'performance', 'competition', 'procession', 'occasion'];
-  const d = await getJSON(`/api/collections?type=${encodeURIComponent(type)}`);
+  const KEYS = ['name', 'year_min', 'year_max', 'ev_min', 'ev_max', 'site'];
+  const fqs = qsFrom(url, KEYS).toString();
+  const d = await getJSON(`/api/collections?type=${encodeURIComponent(type)}${fqs ? '&' + fqs : ''}`);
   content.innerHTML = `
     <h2>Wars &amp; Events</h2>
     <div class="sub">Event collections — the chronicles DF groups into stories.</div>
-    <div class="toolbar">${types.map(t => `<button class="${t === type ? 'primary' : ''}" onclick="location.hash='#/wars?type=${encodeURIComponent(t)}'">${esc(t)}</button>`).join('')}</div>
+    <div class="toolbar">${types.map(t => `<button class="${t === type ? 'primary' : ''}" onclick="location.hash='#/wars?type=${encodeURIComponent(t)}${fqs ? '&' + fqs : ''}'">${esc(t)}</button>`).join('')}</div>
+    ${fBar([
+      { k: 'name', label: 'Name', type: 'text', ph: 'name contains…' },
+      { k: 'year', label: 'Years', type: 'range' },
+      { k: 'ev', label: 'Events', type: 'range' },
+      { k: 'site', label: 'Site', type: 'text', ph: 'site contains…' },
+    ], url)}
     <table class="list"><thead><tr><th>Name</th><th>Years</th><th>Events</th><th>Site</th></tr></thead><tbody>
-    ${d.collections.map(c => `<tr class="click" onclick="location.hash='#/wars/${c.id}'">
+    ${d.collections.length ? d.collections.map(c => `<tr class="click" onclick="location.hash='#/wars/${c.id}'">
       <td><b>${esc(c.name || c.type)}</b></td>
       <td class="mono">${c.startYear}${c.endYear && c.endYear !== c.startYear ? `–${c.endYear}` : ''}</td>
       <td class="mono">${c.eventCount}</td>
-      <td>${c.siteId != null ? siteLink(c.siteId) : '<span class="muted">—</span>'}</td></tr>`).join('')}</tbody></table>`;
+      <td>${c.siteId != null ? siteLink(c.siteId) : '<span class="muted">—</span>'}</td></tr>`).join('') : emptyRow(4)}</tbody></table>`;
+  bindFBar('#/wars', { type });
 });
 
 route('/wars/:id', async ([id]) => {
   const d = await getJSON(`/api/collections/${id}`);
   const c = d.collection;
   content.innerHTML = `
-    <a class="back" href="#/wars">← Wars &amp; Events</a>
+    <a class="back" href="${backHref('war', '#/wars')}">← Wars &amp; Events</a>
     <div class="figure-head"><h2>${esc(c.name || c.type)}</h2><span class="chip">${esc(c.type)}</span><span class="chip mono">Y${c.startYear}–${c.endYear}</span></div>
     ${d.civs.length ? `<div class="panel"><h3>Parties</h3>${d.civs.map(x => `<div class="small" style="padding:2px 0">${civLink(x.entityId)} <span class="chip">${esc(x.role)}</span> ${x.raceDisplay ? raceChip(x.race || '', x.raceDisplay) : ''}</div>`).join('')}</div>` : ''}
     ${d.figures.length ? `<div class="panel"><h3>Key figures</h3>${d.figures.map(x => `<div class="small" style="padding:2px 0">${figLink(x.figure_id)} <span class="chip">${esc(x.role)}</span></div>`).join('')}</div>` : ''}
@@ -1378,19 +1513,26 @@ route('/chronicle', async () => {
 });
 
 // ---- artifacts
-route('/artifacts', async () => {
-  const rows = await getJSON('/api/events?type=artifact+created&limit=50');
-  const stored = await getJSON('/api/events?type=artifact+stored&limit=50');
-  const arts = await getJSON('/api/artifacts');
+route('/artifacts', async (params, url) => {
+  rememberBack('artifact');
+  const KEYS = ['name', 'site'];
+  const d = await getJSON(`/api/artifacts?${qsFrom(url, KEYS)}`);
+  const arts = d.artifacts;
   content.innerHTML = `
     <h2>Artifacts</h2>
     <div class="sub">Named objects of legend.</div>
+    ${fBar([
+      { k: 'name', label: 'Artifact', type: 'text', ph: 'name contains…' },
+      { k: 'site', label: 'Held at', type: 'select', options: [{ v: 'unstored', l: '— unstored —' }, ...((d.options && d.options.site) || [])] },
+    ], url)}
+    <div class="toolbar"><span class="count">${arts.length} artifacts</span></div>
     <table class="list"><thead><tr><th>Artifact</th><th>Held at</th></tr></thead><tbody>
-    ${arts.map(a => `<tr class="click" onclick="location.hash='#/artifacts/${a.id}'"><td><b>${esc(a.name)}</b></td><td>${a.siteId != null ? siteLink(a.siteId) : '<span class="muted">unstored</span>'}</td></tr>`).join('')}</tbody></table>`;
+    ${arts.length ? arts.map(a => `<tr class="click" onclick="location.hash='#/artifacts/${a.id}'"><td><b>${esc(a.name)}</b></td><td>${a.siteId != null ? siteLink(a.siteId) : '<span class="muted">unstored</span>'}</td></tr>`).join('') : emptyRow(2)}</tbody></table>`;
+  bindFBar('#/artifacts', {});
 });
 
 route('/artifacts/:id', async ([id]) => {
-  const arts = await getJSON('/api/artifacts');
+  const arts = (await getJSON('/api/artifacts')).artifacts;
   const a = arts.find(x => String(x.id) === String(id));
   const created = await getJSON('/api/events?type=artifact+created&limit=50');
   const mine = created.events.filter(e => {
@@ -1398,25 +1540,33 @@ route('/artifacts/:id', async ([id]) => {
     return String(raw.artifact_id) === String(id);
   });
   content.innerHTML = `
-    <a class="back" href="#/artifacts">← Artifacts</a>
+    <a class="back" href="${backHref('artifact', '#/artifacts')}">← Artifacts</a>
     <div class="figure-head"><h2>${esc(a?.name || `artifact #${id}`)}</h2>${a && a.siteId != null ? `<span class="chip">stored at ${siteLink(a.siteId)}</span>` : '<span class="chip">unstored</span>'}</div>
     <div class="panel"><h3>Creation</h3>${eventTimeline(mine.length ? mine : created.events.slice(0, 3))}</div>`;
 });
 
 // ---- library
-route('/library', async () => {
-  const d = await getJSON('/api/writings');
+route('/library', async (params, url) => {
+  const KEYS = ['title', 'author', 'form', 'style'];
+  const d = await getJSON(`/api/writings?${qsFrom(url, KEYS)}`);
   content.innerHTML = `
     <h2>Library</h2>
     <div class="sub">Written works, poems, songs and dances of the world.</div>
+    ${fBar([
+      { k: 'title', label: 'Title', type: 'text', ph: 'title contains…' },
+      { k: 'author', label: 'Author', type: 'text', ph: 'author contains…' },
+      { k: 'form', label: 'Form', type: 'select', options: (d.options && d.options.form) || [] },
+      { k: 'style', label: 'Style', type: 'select', options: (d.options && d.options.style) || [] },
+    ], url)}
     <div class="panel"><h3>Works</h3><table class="list"><thead><tr><th>Title</th><th>Author</th><th>Form</th><th>Style</th></tr></thead><tbody>
-    ${d.works.map(w => `<tr class="click" onclick="${w.authorId != null ? `location.hash='#/figures/${w.authorId}'` : ''}">
+    ${d.works.length ? d.works.map(w => `<tr class="click" onclick="${w.authorId != null ? `location.hash='#/figures/${w.authorId}'` : ''}">
       <td><b>“${esc(w.title)}”</b></td>
       <td>${w.authorId != null ? figLink(w.authorId) : '<span class="muted">unknown</span>'}</td>
       <td class="muted">${esc(w.form)}${w.formName ? ` (${esc(w.formName)})` : ''}</td>
-      <td class="muted">${esc(w.style || '')}</td></tr>`).join('')}</tbody></table></div>
+      <td class="muted">${esc(w.style || '')}</td></tr>`).join('') : emptyRow(4)}</tbody></table></div>
     <div class="panel"><h3>Forms</h3>${['poetic', 'musical', 'dance'].map(k =>
     `<div style="margin:6px 0"><span class="chip era">${k}</span> ${d.forms.filter(f => f.kind === k).map(f => `<span class="chip">${esc(f.name)}</span>`).join('')}</div>`).join('')}</div>`;
+  bindFBar('#/library', {});
 });
 
 // ---------------------------------------------------------------- router
