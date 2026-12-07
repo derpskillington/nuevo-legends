@@ -1129,7 +1129,7 @@ function drawTree(t) {
   for (const [col, arr] of cols) arr.forEach((id, i) => pos.set(id, { x: col * STEP, y: i * ROWH }));
   const xs = [...pos.values()].map(p => p.x), ys = [...pos.values()].map(p => p.y);
   const minX = Math.min(...xs), minY = Math.min(...ys);
-  const svgW = Math.max(...xs) - minX + NW + 80, svgH = Math.max(...ys) - minY + NH + 80;
+  let svgW = Math.max(...xs) - minX + NW + 80, svgH = Math.max(...ys) - minY + NH + 80;
   const wrap = $('#treewrap');
   // Clamp the layout shift so the focus node can actually be centered on
   // first paint even when the canvas is narrower or shorter than the viewport
@@ -1139,6 +1139,18 @@ function drawTree(t) {
   const SX = clampS(40, cw / 2 - NW / 2 - fx, svgW - cw / 2 - NW / 2 - fx);
   const SY = clampS(40, ch / 2 - NH / 2 - fy, svgH - ch / 2 - NH / 2 - fy);
   const el = id => { const p = pos.get(id); return { x: p.x - minX + SX, y: p.y - minY + SY }; };
+  // The centering offsets (SX/SY) push node boxes past the pos extents the
+  // svg box was sized from; grow the box so the root svg's overflow:hidden
+  // never clips the tree — otherwise scrolling stops short of the bottom and
+  // right edges and the last rows/columns are unreachable.
+  let ex = 0, ey = 0;
+  for (const id of nodes.keys()) {
+    const p = el(id);
+    if (p.x + NW > ex) ex = p.x + NW;
+    if (p.y + NH > ey) ey = p.y + NH;
+  }
+  if (ex + 40 > svgW) svgW = ex + 40;
+  if (ey + 40 > svgH) svgH = ey + 40;
 
   const nodeSvg = [...nodes.values()].map(n => {
     const { x, y } = el(n.id);
