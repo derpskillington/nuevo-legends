@@ -46,6 +46,7 @@ if mode == df.game_mode.DWARF then modename = 'fortress'
 elseif df.game_mode.ADVENTURE and mode == df.game_mode.ADVENTURE then modename = 'adventure'
 elseif df.game_mode.LEGENDS and mode == df.game_mode.LEGENDS then modename = 'legends'
 end
+if modename == 'unknown' then modename = 'unknown(' .. tostring(mode) .. ')' end
 
 local function pget(fn)
   local ok, v = pcall(fn)
@@ -196,7 +197,6 @@ local out = { generated = os.date('!%Y-%m-%dT%H:%M:%SZ'), mode = modename, units
 local seen = {}
 local nactive = pget(function() return #df.global.world.units.active end) or 0
 local nerr = 0
-
 for _, unit in ipairs(df.global.world.units.active) do
   local hfid = pget(function() return unit.hist_figure_id end)
   if type(hfid) == 'number' and hfid >= 0 and not seen[hfid] then
@@ -222,9 +222,10 @@ f:write(enc(out))
 f:close()
 print(('portrait-dump: mode=%s, units.active=%d, %d with historical figures (%d errors) -> %s')
   :format(modename, nactive, #out.units, nerr, path))
-if #out.units == 0 and nactive == 0 then
-  print('  hint: no live units in this mode/screen — load a map in fortress mode,')
-  print('        or load a site/region in legends mode, then run again.')
+if #out.units == 0 then
+  print('  hint: nothing to dump — appearance data lives on live units, so run')
+  print('        this from a loaded fortress map. Legends mode, the launcher and')
+  print('        historical figures who died in history hold no unit object.')
 end
 if out.units[1] then
   local u = out.units[1]

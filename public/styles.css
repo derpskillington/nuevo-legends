@@ -322,6 +322,9 @@ body.picking #main { grid-template-columns: 1fr; }
 .enrich-slot.busy .st { color: var(--accent); }
 .enrich-actions { margin-top: 12px; text-align: right; }
 .enrich .btn.primary { padding: 8px 16px; }
+.enrich-portraits { margin-top: 12px; border: 1px dashed var(--border); border-radius: 8px; padding: 10px 12px; }
+.enrich-portraits b { font-size: 13px; }
+.enrich-portraits pre { background: var(--bg2); border-radius: 6px; padding: 8px 10px; font-size: 12px; overflow-x: auto; margin: 6px 0; }
 
 /* sortable column headers */
 th.sortable { cursor: pointer; user-select: none; white-space: nowrap; transition: color .15s; }

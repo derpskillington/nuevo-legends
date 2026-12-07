@@ -199,33 +199,56 @@ from.
 ## Portraits (optional)
 
 Dwarf Fortress draws a procedural portrait for every historical figure, but
-the legends export does not contain the appearance data behind it. Legends
-Tome can recompose those portraits from the game's own sprite sheets:
+the legends export does not contain the appearance data behind it — and
+**importing a world never creates portraits**. Composing them is a separate,
+one-off step per world, run outside the app. Once done, portraits appear on
+figure pages and in family-tree nodes. Right after importing, the upload
+screen shows the exact command for the new world, and each world card in the
+picker reports its portrait status.
 
-1. **Dump appearances from the game** (optional, but better): copy
-   `tools/portrait-dump.lua` into your DF install's `dfhack-config/scripts/`
-   folder, load the world with DFHack, and type `portrait-dump` in the DFHack
-   console. It writes `portrait-dump.json` into the game folder. Without a
-   dump, basic portraits still compose — they just lose syndrome and
-   hair/beard detail.
-2. **Install the compositor** (Python 3.11+) — the portrait rendering is by
+### One-time setup
+
+1. Install Python 3.11+ and the compositor — the portrait rendering is by
    Been012's [df-portrait-compositor](https://github.com/Been012/df-portrait-compositor):
    `pip install df-portrait-compositor`
-3. **Compose**:
+2. Recommended: install the DFHack dump script — copy `tools/portrait-dump.lua`
+   into your DF install's `dfhack-config/scripts/` folder (DFHack finds it
+   there, and it survives upgrades).
+
+### Per world
+
+3. **Dump appearances from the game** (optional, but better). Load a
+   **fortress map** in DF — the dump reads live units, so legends mode, the
+   launcher and figures who died in history hold no appearance data. Open the
+   DFHack console and type `portrait-dump`. It writes `portrait-dump.json`
+   into the game folder; the console line should read
+   `mode=fortress, units.active=N, …` with N > 0 (0 means the wrong screen).
+4. **Compose portraits for that world:**
 
    ```sh
-   python3 tools/portraits.py worlds/<world>.db /path/to/portrait-dump.json
+   python3 tools/portraits.py worlds/<world-id>.db [path/to/portrait-dump.json]
    ```
 
-   Portraits are written next to the world DB (`worlds/<id>-portraits/`),
-   cached, and appear on figure pages and in family trees. Re-run any time —
-   only changed figures recompose. Omit the dump argument for metadata-only
-   portraits.
-4. **Known limits**: composition works for dwarves, elves, humans and (in
-   part) kobolds. Goblin and most kobold sprite sheets have a geometry bug
-   upstream in the compositor, so those figures show no portrait rather than
-   a broken one. Without a matching dump, colors and faces are deterministic
-   per figure id — varied and stable, but not the game's stored values.
+   Without the dump argument you get metadata-only portraits (deterministic
+   per figure: race, sex, age, seeded colors and faces). With a dump whose
+   figure ids match this world, those figures additionally get real syndromes
+   and dwarf hair/beard lengths and shapings.
+5. **Check:** the command prints `N composed, M cached, K skipped, D
+   degenerate`. Portraits land in `worlds/<world-id>-portraits/` and appear
+   immediately (server v1.2.0+; no restart needed). The world picker card
+   shows `portraits X / Y`.
+
+### What won't compose
+
+- **Goblins and most kobolds**: an upstream geometry bug in the compositor's
+  sprite-sheet handling; those figures intentionally show no portrait rather
+  than a broken one. Dwarves, elves and humans compose cleanly.
+- Races without portrait sheets (dragons, hydras, …): nothing to draw.
+
+Re-run step 4 any time — unchanged figures are cached and skipped. Play more
+of the fortress, dump again, re-run to pick up new living figures. Without a
+matching dump, colors and faces are deterministic per figure id — varied and
+stable, but not the game's stored values.
 
 ## Options
 

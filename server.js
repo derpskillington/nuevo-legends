@@ -128,6 +128,13 @@ function worldInfo(id) {
     const meta = Object.fromEntries(d.prepare('SELECT key,value FROM meta').all().map(r => [r.key, r.value]));
     const count = t => d.prepare('SELECT COUNT(*) AS c FROM ' + t).get().c;
     const y = d.prepare('SELECT MIN(year) AS a, MAX(year) AS b FROM events').get();
+    let have = 0;
+    try {
+      have = fs.readdirSync(path.join(WORLD_DIR, id + '-portraits'))
+        .filter(f => f.endsWith('.png')).length;
+    } catch { /* not composed yet */ }
+    const expected = d.prepare(
+      `SELECT COUNT(*) AS c FROM figures WHERE race IN ('DWARF','ELF','HUMAN','GOBLIN','KOBOLD')`).get().c;
     return {
       id,
       name: meta.world_name || id,
@@ -141,6 +148,7 @@ function worldInfo(id) {
       figures: count('figures'), events: count('events'), sites: count('sites'),
       civs: count('entities'), regions: count('regions'),
       artifacts: count('artifacts'), collections: count('event_collections'),
+      portraits: { have, expected },
     };
   } finally { d.close(); }
 }

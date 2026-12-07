@@ -1737,6 +1737,7 @@ function renderPicker(worlds) {
                 <span><b>${w.regions}</b> regions</span>
                 <span>Y<b>${w.yearMin}</b>–<b>${w.yearMax}</b></span>
               </div>
+              ${w.portraits && w.portraits.expected ? `<div class="small ${w.portraits.have ? 'muted' : ''}" style="margin-top:6px" title="Expected counts figures of races the portrait compositor supports; goblin/kobold sheets are broken upstream, so the gap can be permanent.">${w.portraits.have ? `portraits ${w.portraits.have.toLocaleString()} / ${w.portraits.expected.toLocaleString()}` : 'portraits: not composed — run tools/portraits.py (README → Portraits)'}</div>` : ''}
               <div class="open-hint">${w.id === WORLD ? '● current world — click to re-open' : 'Open world →'}</div>`}
         </div>`).join('')}</div>`
         : '<p class="muted">No worlds imported yet — upload a <span class="mono">legends.xml</span> below.</p>'}
@@ -1867,6 +1868,17 @@ function renderEnrichPrompt(world) {
           <span class="col"><b>${s.label}</b><em>${s.desc}</em></span>
           <span class="st">Choose file…</span>
         </label>`).join('')}
+      ${world.portraits && !world.portraits.have && world.portraits.expected ? `
+      <div class="enrich-portraits">
+        <b>◐ Portraits are not composed for “${esc(world.name)}” yet.</b>
+        <p class="muted">Importing a world never creates portraits — run the compositor once
+          per world (Python 3.11+ and <span class="mono">pip install df-portrait-compositor</span>):</p>
+        <pre class="mono">python3 tools/portraits.py worlds/${esc(world.id)}.db</pre>
+        <p class="muted">For syndrome and hair/beard detail from the game, first run
+          <span class="mono">portrait-dump</span> in the DFHack console from a loaded <b>fortress map</b>,
+          then pass its <span class="mono">portrait-dump.json</span> as a second argument. Portraits then
+          appear on figure pages and in family trees — full steps in README → Portraits.</p>
+      </div>` : ''}
       <div class="enrich-actions">
         <button class="btn primary enter">Explore “${esc(world.name)}” →</button>
       </div>
