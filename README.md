@@ -171,7 +171,9 @@ The left nav is the whole world:
 
 1. **Overview** — population counts, ages, deadliest beings.
 2. **World Map** — biome map with regions, sites, peaks and rivers; click a
-   tile for its region, a site for its detail page.
+   tile for its region, a site for its detail page. Once you have composed it,
+   the map can also draw with Dwarf Fortress's own tileset (**Game tiles**
+   mode, see below).
 3. **Figures** — every named being. The filter bar above the table filters on
    any column: name, race, role, born/died year ranges, living/dead. Click a
    column header to sort; the list loads more as you scroll. Rows open a
@@ -249,6 +251,57 @@ Re-run step 4 any time — unchanged figures are cached and skipped. Play more
 of the fortress, dump again, re-run to pick up new living figures. Without a
 matching dump, colors and faces are deterministic per figure id — varied and
 stable, but not the game's stored values.
+
+## World map tiles (optional)
+
+The World Map page can draw the map with Dwarf Fortress's own world-map
+tileset instead of flat biome colors. The game's tile images are not part of
+the legends export, so the app composes them locally from your DF install.
+
+1. Open **World Map**. If tiles have not been composed for that world yet, a
+   **DF world-map tiles** panel is shown.
+2. Paste the path to your Dwarf Fortress install folder (the one containing
+   `data/vanilla/vanilla_world_map/`) and click **Save & compose**. The path
+   is remembered for every world.
+3. **Game tiles** mode becomes the default: terrain, forests, mountains,
+   site markers come from the game's own sprites; named rivers are drawn as
+   light polylines. The Biomes, Elevation, Evilness and Savagery views keep
+   working — switch between them at any time.
+
+Composing takes a few seconds per world; repeat it after importing a new
+world. Requirements: running from a source checkout, plus Python and Pillow
+(`pip install pillow`) — the prebuilt binaries do not bundle the compositor.
+From a terminal it is:
+
+```sh
+python3 tools/worldmap.py worlds/<world-id>.db --df <path/to/Dwarf Fortress>
+```
+
+## Map data: what each export unlocks
+
+The v1.3.0 world map pulls its detail from exports that ride along with the
+drop (matched by filename). What each one feeds:
+
+- `*-legends.xml` — the required base export: regions, sites, figures. The
+  △/● site markers on the map come from here.
+- `*-legends_plus.xml` — the expanded export (DFHack's `exportlegends`
+  script): supplies the `rivers` and `peaks` tables. Named river polylines
+  (every mode, Game tiles included) and ▲ peak markers need it.
+- `world_map.csv` — the DFHack world-map CSV (`DFHACK_WORLD_MAP` header):
+  one row per world tile (biome, elevation, evilness, savagery, volcanism).
+  Feeds the Biomes / Elevation / Evilness / Savagery modes and the relief
+  shading.
+- Your DF install folder — only for **Game tiles** mode: the compositor
+  stamps terrain, forest, mountain and site sprites from the game's tileset.
+
+Upgrade notes for worlds imported before v1.3.0:
+
+- Re-run **Save & compose** (World Map page) or the CLI line above once per
+  world: PNGs composed before v1.3.0 still bake in the old phantom-river
+  layer from the CSV's river bitmask.
+- That bitmask column is now ignored — it is per-tile noise in exports, not
+  a connection mask. Rivers come from the legends export's `rivers` table
+  instead; worlds without a legends_plus companion simply show no rivers.
 
 ## Options
 

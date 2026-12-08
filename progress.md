@@ -1,6 +1,6 @@
 # Progress — Legends Explorer
 
-Last updated: 2026-11-15
+Last updated: 2026-12-08
 
 ## What this is
 
@@ -21,7 +21,30 @@ companions. 11,977 figures / 56,694 events / 5,541 collections /
 
 ## Recent work (newest first)
 
-1. **Realtime search rebuilt** (2026-11-15)
+1. **Game-tiles river layer: named polylines replace noisy river_dirs** (2026-12-08)
+   - `tools/worldmap.py` stamped directional RIVER_ sprites on every tile with
+     a nonzero `world_tiles.river` bit; that legacy CSV column is per-tile
+     noise (30-45% bit reciprocity, set on ~100% of wetland and 97% of
+     mountain tiles) — a maze of phantom channels over the game-tiles map
+   - Tiles mode now draws the legends `rivers` polylines (12+ tiles, same pale
+     blue as the data modes) with Pillow; all three sample worlds recomposed
+     (region1: river=18, region2: 14, region3: 6)
+   - `world_tiles.river` stays in the schema but is unused by the renderer
+2. **World map biome view: relief shading, rivers, sites** (2026-12-08)
+   - `drawBiomeMap` hillshades land from raw elevation (NW light,
+     finite-difference normals) in Biomes/Evilness/Savagery modes; water
+     keeps its depth shading
+   - Elevation tab: hypsometric ramp (green lowlands → yellow → brown →
+     tan/white peaks) normalized to each world's land elevation range and
+     relief-shaded like Biomes; water deepens to navy with depth
+   - Rivers drawn as light polylines in every non-tiles mode, limited to
+     waterways of 12+ recorded tiles (the 2-6 tile snippets read as maze clutter)
+   - Civilization sites and lairs marked (△/●), listed in the tile tooltip,
+     and clickable through to the site page
+   - ISOWORLD (RosaryMala) evaluated as an isometric reference: native
+     C++/Allegro desktop app, no license, unmaintained since 2022 —
+     inspiration only, nothing reusable
+3. **Realtime search rebuilt** (2026-11-15)
    - Top-bar type-ahead over names: 140 ms debounce, `AbortController` +
      generation counter kill stale in-flight responses (old one could
      re-open the dropdown after you clicked a result, or overwrite newer
@@ -41,7 +64,7 @@ companions. 11,977 figures / 56,694 events / 5,541 collections /
      (`importer.py --companion plus <db> <file>` — db before file!)
    - Cache-busters at **`?v=13`**
 
-2. **Family tree: reachable ancestors + scrollable viewport** (2026-11-15)
+4. **Family tree: reachable ancestors + scrollable viewport** (2026-11-15)
    - Rooting at a young figure drew every ancestor at negative y (above the SVG
      `viewBox` top) → unreachable, looked like "just a line up". `drawTree`
      normalized x by `minX` but not y; now offsets y by `minY` so all
@@ -52,7 +75,7 @@ companions. 11,977 figures / 56,694 events / 5,541 collections /
      and the focused figure auto-centres on render (scrollIntoView of focus)
    - Verified: `canY`/`canX` both true, focus centred, ancestors scroll into view
 
-3. **Sortable column headers on Sites, Regions, Creatures, Civilizations** (`ae8c4b1`, civs 2026-11-15)
+5. **Sortable column headers on Sites, Regions, Creatures, Civilizations** (`ae8c4b1`, civs 2026-11-15)
    - Shared `srtTh` / `bindSort` / `readSort` helpers in `public/app.js`
    - `/api/sites` + `/api/regions` + `/api/entities` gained whitelisted
      `sort` + `dir` params (NULL values sink to the bottom; `id` / `x,y` tiebreaks)
@@ -62,11 +85,11 @@ companions. 11,977 figures / 56,694 events / 5,541 collections /
      (Region/Type/Events/Sites), Creatures (Name/Race/Role/Born/Died),
      Civilizations (Name/People/Known members/Conflicts — default pop desc)
 
-4. **Figures tab sorting** (`68e27e8`, `1a10388`)
+6. **Figures tab sorting** (`68e27e8`, `1a10388`)
    - Same click-to-sort mechanism, server-side over the whole filtered set
    - "People" column label renamed to **Race**
 
-5. **Enrichment prompt on upload** (pushed earlier)
+7. **Enrichment prompt on upload** (pushed earlier)
    - `legends.xml` is the primary import; after it finishes the launcher shows
      a "✦ Enrich" panel with four file slots (`legends_plus.xml`,
      `world_map.csv`, `world_sites_and_pops.txt`, `world_history.txt`)
@@ -78,7 +101,7 @@ companions. 11,977 figures / 56,694 events / 5,541 collections /
      current world; enriched worlds get a ✦ chip on the launcher card
    - Endpoint: `POST /api/world/<id>/companion?kind=plus|map|pops|history`
 
-6. **Standard-format import fixed**
+8. **Standard-format import fixed**
    - Root cause of the `ParseError`: DF's CP437 standard export embeds **raw
      color control bytes** (`0x10`–`0x1A`) inside strings — illegal XML.
      Fix: strip XML-illegal control chars after decode, before parsing
@@ -88,7 +111,7 @@ companions. 11,977 figures / 56,694 events / 5,541 collections /
    - `CIVILIZED_LC`: civilized flag comparison was case-broken for expanded
      (lowercase) races — always false; fixed
 
-7. **Delete world** — `DELETE /api/world/<id>` (id-validated, closes cached
+9. **Delete world** — `DELETE /api/world/<id>` (id-validated, closes cached
    handle, unlinks `.db` + WAL/SHM) + ✕ button with two-step inline confirm
    ("Sure?", 3 s revert); deleting the current world clears `legends.world`
 

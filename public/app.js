@@ -326,7 +326,10 @@ route('/overview', async () => {
 // ---- map
 route('/map', async (params, url) => {
   const m = await getJSON('/api/map');
-  if (m.compact) return drawBiomeMap(m, url.searchParams.get('focus'), url.searchParams.get('n'));
+  if (m.compact) {
+    const tileImg = await loadWorldMapImage();
+    return drawBiomeMap(m, url.searchParams.get('focus'), url.searchParams.get('n'), tileImg);
+  }
   const regions = (await getJSON('/api/regions')).regions;
   const byId = Object.fromEntries(regions.map(r => [r.id, r]));
   content.innerHTML = `
@@ -390,21 +393,104 @@ function biomeColor(b) {
   if (/Underground/.test(n)) return '#1a2a3a';
   return '#3a3f4a';
 }
-const ELEV_STOPS = [[0, [42, 74, 58]], [30, [90, 107, 74]], [55, [138, 122, 90]], [75, [154, 144, 136]], [100, [232, 238, 242]]];
-function elevColor(e) {
+const ELEV_STOPS = [[0, [56, 102, 74]], [25, [122, 158, 84]], [45, [214, 190, 106]], [62, [176, 128, 78]], [80, [208, 196, 176]], [100, [242, 244, 242]]];
+function elevRGB(e) {
   e = Math.max(0, Math.min(100, e));
   for (let i = 1; i < ELEV_STOPS.length; i++) {
     const [p1, c1] = ELEV_STOPS[i - 1], [p2, c2] = ELEV_STOPS[i];
     if (e <= p2) {
       const t = (e - p1) / (p2 - p1);
-      return `rgb(${c1.map((c, j) => Math.round(c + (c2[j] - c) * t)).join(',')})`;
+      return [Math.round(c1[0] + (c2[0] - c1[0]) * t), Math.round(c1[1] + (c2[1] - c1[1]) * t), Math.round(c1[2] + (c2[2] - c1[2]) * t)];
     }
   }
-  return '#e8eef2';
+  return [242, 244, 242];
+}
+function elevColor(e) { const c = elevRGB(e); return `rgb(${c[0]},${c[1]},${c[2]})`; }
+// Scale an [r,g,b] triple by a light factor.
+function shadeRGB(c, f) {
+  return `rgb(${Math.min(255, c[0] * f | 0)},${Math.min(255, c[1] * f | 0)},${Math.min(255, c[2] * f | 0)})`;
+}
+
+// Blend two #rrggbb colors; t=0 → a, t=1 → b.
+function mixHex(a, b, t) {
+  const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+  const ch = s => Math.round(((pa >> s) & 255) * (1 - t) + ((pb >> s) & 255) * t);
+  return `rgb(${ch(16)},${ch(8)},${ch(0)})`;
+}
+// Lighten/darken a #rrggbb base by a hillshade factor (cached parse).
+const _shadeCache = new Map();
+function shadeHex(hex, f) {
+  if (f === 1) return hex;
+  let c = _shadeCache.get(hex);
+  if (!c) { const p = parseInt(hex.slice(1), 16); c = [(p >> 16) & 255, (p >> 8) & 255, p & 255]; _shadeCache.set(hex, c); }
+  return shadeRGB(c, f);
 }
 const isWater = b => /Ocean|Sea|Lake|Pool|River|Magma/.test(BIOME_NAMES[b] || '');
 
-function drawBiomeMap(m, focus, fname) {
+// Composed DF-tileset world map, if the user has built one (see /api/worldmap).
+function loadWorldMapImage() {
+  if (!WORLD) return Promise.resolve(null);
+  return new Promise(resolve => {
+    const im = new Image();
+    im.onload = () => resolve(im);
+    im.onerror = () => resolve(null);
+    im.src = API + apiUrl('/api/worldmap/' + encodeURIComponent(WORLD));
+  });
+}
+
+
+// Smooth coastline: marching squares over a blurred water mask, bilinearly
+// sampled at 4x. The mask is a region field rather than a ring, so the
+// contour lands exactly on water/land edges and tile-aligned jogs round off.
+function strokeCoast(ctx, w, h, grid, s) {
+  const f = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) f[i] = isWater(grid[i]) ? 1 : 0;
+  const R = 2, t = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let sum = 0, n = 0;
+    for (let ky = -R; ky <= R; ky++) {
+      const yy = y + ky; if (yy < 0 || yy >= h) continue;
+      for (let kx = -R; kx <= R; kx++) {
+        const xx = x + kx; if (xx < 0 || xx >= w) continue;
+        sum += f[yy * w + xx]; n++;
+      }
+    }
+    t[y * w + x] = sum / n;
+  }
+  const F = 4, W2 = w * F, H2 = h * F;
+  const sample = (fx, fy) => {
+    const u = Math.min(w - 1, Math.max(0, (fx + 0.5) / F - 0.5));
+    const v = Math.min(h - 1, Math.max(0, (fy + 0.5) / F - 0.5));
+    const x0 = Math.floor(u), y0 = Math.floor(v);
+    const x1 = Math.min(w - 1, x0 + 1), y1 = Math.min(h - 1, y0 + 1);
+    const fu = u - x0, fv = v - y0;
+    return t[y0 * w + x0] * (1 - fu) * (1 - fv) + t[y0 * w + x1] * fu * (1 - fv)
+      + t[y1 * w + x1] * fu * fv + t[y1 * w + x0] * (1 - fu) * fv;
+  };
+  ctx.beginPath();
+  for (let fy = 0; fy < H2; fy++) for (let fx = 0; fx < W2; fx++) {
+    const a = sample(fx, fy), b = sample(fx + 1, fy), c = sample(fx + 1, fy + 1), d = sample(fx, fy + 1);
+    const idx = (a > .5 ? 8 : 0) | (b > .5 ? 4 : 0) | (c > .5 ? 2 : 0) | (d > .5 ? 1 : 0);
+    if (!idx || idx === 15) continue;
+    const lerp = (p, q) => (q === p ? 0.5 : (0.5 - p) / (q - p));
+    const top = [fx + lerp(a, b), fy], right = [fx + 1, fy + lerp(b, c)];
+    const bottom = [fx + lerp(d, c), fy + 1], left = [fx, fy + lerp(a, d)];
+    const seg = (p, q) => { ctx.moveTo(p[0] * s, p[1] * s); ctx.lineTo(q[0] * s, q[1] * s); };
+    switch (idx) {
+      case 1: case 14: seg(left, bottom); break;
+      case 2: case 13: seg(bottom, right); break;
+      case 3: case 12: seg(left, right); break;
+      case 4: case 11: seg(top, right); break;
+      case 6: case 9: seg(top, bottom); break;
+      case 7: case 8: seg(top, left); break;
+      case 5: seg(top, left); seg(bottom, right); break;
+      case 10: seg(top, right); seg(left, bottom); break;
+    }
+  }
+  ctx.stroke();
+}
+
+function drawBiomeMap(m, focus, fname, tileImg = null) {
   const { w, h } = m.size;
   const regionById = Object.fromEntries(m.regions.map(r => [r.id, r]));
   const grid = new Int32Array(w * h).fill(-1);
@@ -414,7 +500,43 @@ function drawBiomeMap(m, focus, fname) {
     const i = y * w + x;
     grid[i] = b; elevGrid[i] = elev; evilGrid[i] = evil; savageGrid[i] = savage; regionGrid[i] = rid;
   }
-  const peakAt = new Map(), constrAt = new Map(), riverAt = new Map();
+  // majority filter: isolated flicker tiles adopt the dominant neighbour
+  // biome, so zones read as coherent regions instead of noise
+  const dispGrid = Int32Array.from(grid);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, g = grid[i];
+    if (g < 0) continue;
+    const cnt = new Map();
+    for (let ky = -1; ky <= 1; ky++) for (let kx = -1; kx <= 1; kx++) {
+      const xx = x + kx, yy = y + ky;
+      if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+      const v = grid[yy * w + xx];
+      if (v >= 0) cnt.set(v, (cnt.get(v) || 0) + 1);
+    }
+    if ((cnt.get(g) || 0) < 5) {
+      let best = g, bn = 0;
+      for (const [v, n] of cnt) if (n > bn) { bn = n; best = v; }
+      dispGrid[i] = best;
+    }
+  }
+  // Relief shading: finite-difference normals from raw elevation, lit from
+  // the NW. Land only — water keeps its depth shading.
+  const shadeGrid = new Float32Array(w * h).fill(1);
+  {
+    const K = 6, LZ = 1.6, INV = 1 / Math.sqrt(2 + LZ * LZ);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (isWater(grid[i])) continue;
+      const eL = x > 0 ? elevGrid[i - 1] : elevGrid[i];
+      const eR = x < w - 1 ? elevGrid[i + 1] : elevGrid[i];
+      const eU = y > 0 ? elevGrid[i - w] : elevGrid[i];
+      const eD = y < h - 1 ? elevGrid[i + w] : elevGrid[i];
+      const dx = eR - eL, dy = eD - eU;
+      const lum = (dx + dy + K * LZ) * INV / Math.sqrt(dx * dx + dy * dy + K * K);
+      shadeGrid[i] = Math.max(.5, Math.min(1.25, .6 + .55 * lum));
+    }
+  }
+  const peakAt = new Map(), constrAt = new Map(), riverAt = new Map(), siteAt = new Map();
   for (const p of m.peaks) peakAt.set(`${p.x},${p.y}`, p);
   for (const c of m.constructions) {
     const k = `${c.x},${c.y}`;
@@ -422,18 +544,27 @@ function drawBiomeMap(m, focus, fname) {
     constrAt.get(k).push(c);
   }
   for (const r of m.rivers) for (const [x, y] of r.pts) if (!riverAt.has(`${x},${y}`)) riverAt.set(`${x},${y}`, r);
+  for (const s of m.sites) if (s.x != null && s.y != null) siteAt.set(`${s.x},${s.y}`, s);
 
-  let mode = 'biome', showRegions = false;
+  let mode = tileImg ? 'tiles' : 'biome', showRegions = false;
   content.innerHTML = `
     <h2>World Map</h2>
-    <div class="sub">Biome terrain from the DFHack map export — ${w}×${h} tiles, rivers, peaks and world constructions. Click a tile for its region.</div>
+    <div class="sub">Biome terrain from the DFHack map export — ${w}×${h} tiles, relief-shaded from elevation. Rivers, peaks, sites and world constructions marked; click a tile for its region or site.</div>
     <div class="toolbar" id="mapmodes">
-      <button data-mode="biome" class="primary">Biomes</button>
+      ${tileImg ? '<button data-mode="tiles" class="primary">Game tiles</button>' : ''}
+      <button data-mode="biome"${tileImg ? '' : ' class="primary"'}>Biomes</button>
       <button data-mode="elev">Elevation</button>
       <button data-mode="evil">Evilness</button>
       <button data-mode="savage">Savagery</button>
       <button id="toggleRegions">▦ Regions</button>
     </div>
+    ${tileImg ? '' : `<div class="panel">
+      <h3>DF world-map tiles</h3>
+      <p class="muted small">Rebuild the map with Dwarf Fortress's own tileset: save your DF install path once, then compose the map PNG. Needs Python + Pillow and a source checkout.</p>
+      <div class="toolbar"><input id="dfpath" type="text" placeholder="Path to your Dwarf Fortress install folder" style="flex:1;min-width:260px">
+        <button id="composeBtn" class="primary">Save &amp; compose</button></div>
+      <div id="composeStatus" class="small muted"></div>
+    </div>`}
     <div id="mapwrap">
       <canvas id="map"></canvas>
       <div id="maptip"></div>
@@ -446,52 +577,84 @@ function drawBiomeMap(m, focus, fname) {
   canvas.width = size * dpr; canvas.height = size * dpr;
   const ctx = canvas.getContext('2d');
   const off = document.createElement('canvas');
-  off.width = w; off.height = h;
+  off.width = w * 8; off.height = h * 8;
   const octx = off.getContext('2d');
   const tile = size / w;
 
+  // Ocean depth shading: water-tile elevation rises with depth, so blend each
+  // water biome toward deep-navy by its relative depth.
+  let wMin = Infinity, wMax = -Infinity, lMin = Infinity, lMax = -Infinity;
+  for (let i = 0; i < w * h; i++) {
+    const e = elevGrid[i];
+    if (isWater(grid[i])) { if (e < wMin) wMin = e; if (e > wMax) wMax = e; }
+    else { if (e < lMin) lMin = e; if (e > lMax) lMax = e; }
+  }
+  const waterShade = (b, t) => {
+    const base = biomeColor(b);
+    if (!isWater(b)) return base;
+    return mixHex(base, '#050e1a', 0.3 + (t == null ? 0.5 : t) * 0.6);
+  };
+  // Elevation-mode water: blue shelf deepening to navy with depth.
+  const waterElev = t => mixHex('#2f6f96', '#0a1622', 0.1 + (t == null ? 0.5 : t) * 0.65);
   function paint() {
-    octx.clearRect(0, 0, w, h);
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const i = y * w + x, b = grid[i];
-      if (mode === 'biome') octx.fillStyle = biomeColor(b);
-      else if (mode === 'elev') octx.fillStyle = isWater(b) ? '#24506e' : elevColor(elevGrid[i]);
-      else if (mode === 'evil') {
-        octx.fillStyle = biomeColor(b); octx.fillRect(x, y, 1, 1);
-        const e = evilGrid[i];
-        octx.fillStyle = e > 50 ? `rgba(150,20,45,${(e - 50) / 50 * .65})`
-                                 : `rgba(240,215,120,${(50 - e) / 50 * .28})`;
-      } else {
-        octx.fillStyle = biomeColor(b); octx.fillRect(x, y, 1, 1);
-        octx.fillStyle = `rgba(70,40,15,${savageGrid[i] / 100 * .5})`;
-      }
-      octx.fillRect(x, y, 1, 1);
-    }
-    // rivers
-    if (mode !== 'elev') {
-      octx.lineWidth = 0.7;
-      for (const r of m.rivers) {
-        if (r.pts.length < 2) continue;
-        octx.strokeStyle = 'rgba(120,210,240,.85)';
-        octx.beginPath();
-        r.pts.forEach(([x, y], j) => j ? octx.lineTo(x + .5, y + .5) : octx.moveTo(x + .5, y + .5));
-        octx.stroke();
-      }
-    }
-    if (showRegions) {
-      octx.strokeStyle = 'rgba(255,255,255,.5)';
-      octx.lineWidth = 0.6;
+    octx.clearRect(0, 0, w * 8, h * 8);
+    if (mode !== 'tiles') {
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        const i = y * w + x, r = regionGrid[i];
-        if (r < 0) continue;
-        if (x + 1 >= w || regionGrid[i + 1] !== r) { octx.beginPath(); octx.moveTo(x + 1, y); octx.lineTo(x + 1, y + 1); octx.stroke(); }
-        if (y + 1 >= h || regionGrid[i + w] !== r) { octx.beginPath(); octx.moveTo(x, y + 1); octx.lineTo(x + 1, y + 1); octx.stroke(); }
+        const i = y * w + x, b = dispGrid[i];
+        if (mode === 'biome') octx.fillStyle = isWater(b) ? waterShade(b, wMax > wMin ? (elevGrid[i] - wMin) / (wMax - wMin) : 0.5) : shadeHex(biomeColor(b), shadeGrid[i]);
+        else if (mode === 'elev') octx.fillStyle = isWater(b) ? waterElev(wMax > wMin ? (elevGrid[i] - wMin) / (wMax - wMin) : 0.5) : shadeRGB(elevRGB(lMax > lMin ? (elevGrid[i] - lMin) / (lMax - lMin) * 100 : 50), shadeGrid[i]);
+        else if (mode === 'evil') {
+          octx.fillStyle = shadeHex(biomeColor(b), shadeGrid[i]); octx.fillRect(x * 8, y * 8, 8, 8);
+          const e = evilGrid[i];
+          octx.fillStyle = e > 50 ? `rgba(150,20,45,${(e - 50) / 50 * .65})`
+                                   : `rgba(240,215,120,${(50 - e) / 50 * .28})`;
+        } else {
+          octx.fillStyle = shadeHex(biomeColor(b), shadeGrid[i]); octx.fillRect(x * 8, y * 8, 8, 8);
+          octx.fillStyle = `rgba(70,40,15,${savageGrid[i] / 100 * .5})`;
+        }
+        octx.fillRect(x * 8, y * 8, 8, 8);
       }
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = mode !== 'tiles';
+    ctx.imageSmoothingQuality = 'high';
     ctx.clearRect(0, 0, size, size);
-    ctx.drawImage(off, 0, 0, w, h, 0, 0, size, size);
+    if (mode === 'tiles' && tileImg) ctx.drawImage(tileImg, 0, 0, w * 16, h * 16, 0, 0, size, size);
+    else ctx.drawImage(off, 0, 0, w * 8, h * 8, 0, 0, size, size);
+    if (mode !== 'tiles') {
+      // smooth coastline keeps the crisp fill readable as a map
+      ctx.strokeStyle = 'rgba(12,18,26,.45)';
+      ctx.lineWidth = 1;
+      strokeCoast(ctx, w, h, dispGrid, tile / 4);
+      // rivers: only substantial waterways, drawn light — the recorded
+      // paths are mostly 2-6 tile snippets that read as maze clutter
+      const RIVER_MIN_PTS = 12;
+      if (m.rivers && m.rivers.length) {
+        ctx.strokeStyle = 'rgba(126,190,214,.55)';
+        ctx.lineWidth = Math.max(.75, tile * .18);
+        ctx.lineJoin = ctx.lineCap = 'round';
+        ctx.beginPath();
+        for (const r of m.rivers) {
+          const pts = r.pts;
+          if (!pts || pts.length < RIVER_MIN_PTS) continue;
+          ctx.moveTo((pts[0][0] + .5) * tile, (pts[0][1] + .5) * tile);
+          for (let k = 1; k < pts.length; k++) ctx.lineTo((pts[k][0] + .5) * tile, (pts[k][1] + .5) * tile);
+        }
+        ctx.stroke();
+      }
+    }
+    if (showRegions) {
+      ctx.strokeStyle = 'rgba(255,255,255,.55)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = y * w + x, r = regionGrid[i];
+        if (r < 0) continue;
+        if (x + 1 >= w || regionGrid[i + 1] !== r) { ctx.moveTo((x + 1) * tile, y * tile); ctx.lineTo((x + 1) * tile, (y + 1) * tile); }
+        if (y + 1 >= h || regionGrid[i + w] !== r) { ctx.moveTo(x * tile, (y + 1) * tile); ctx.lineTo((x + 1) * tile, (y + 1) * tile); }
+      }
+      ctx.stroke();
+    }
     // markers
     ctx.textAlign = 'center';
     for (const p of m.peaks) {
@@ -511,21 +674,39 @@ function drawBiomeMap(m, focus, fname) {
       ctx.moveTo(cx, cy - r); ctx.lineTo(cx + r, cy); ctx.lineTo(cx, cy + r); ctx.lineTo(cx - r, cy);
       ctx.closePath(); ctx.fill(); ctx.stroke();
     }
+    if (mode !== 'tiles') for (const [k, s] of siteAt) {
+      const [x, y] = k.split(',').map(Number);
+      const cx = (x + .5) * tile, cy = (y + .5) * tile;
+      const r = Math.max(2.5, tile * .4);
+      if (CIV_SITE.has(s.type)) {
+        ctx.fillStyle = '#e0d3b0'; ctx.strokeStyle = '#8a7a50';
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - r); ctx.lineTo(cx + r, cy + r * .8); ctx.lineTo(cx - r, cy + r * .8);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+      } else {
+        ctx.fillStyle = '#e0705f'; ctx.strokeStyle = '#7a2a1f';
+        ctx.beginPath(); ctx.arc(cx, cy, r * .8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+    }
     legend();
   }
 
   function legend() {
     const L = [];
-    if (mode === 'biome') {
+    if (mode === 'tiles') {
+      L.push(`<span class="muted">DF world-map tileset — composed from your install</span>`);
+    } else if (mode === 'biome') {
       const counts = new Map();
       for (const t of m.worldTiles) counts.set(t[2], (counts.get(t[2]) || 0) + 1);
-      const common = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(e => e[0]);
-      for (const b of common) L.push(`<span><span class="sw" style="background:${biomeColor(b)}"></span>${esc(BIOME_NAMES[b] || b)}</span>`);
+      L.push(`<span class="muted">key:</span>`);
+      for (const [b, n] of [...counts.entries()].sort((a, c) => c[1] - a[1]))
+        L.push(`<span title="${n} tiles"><span class="sw" style="background:${waterShade(b, 0.5)}"></span>${esc(BIOME_NAMES[b] || b)} <span class="muted">${n}</span></span>`);
     } else if (mode === 'elev') {
       L.push(`<span><span class="sw" style="background:${elevColor(10)}"></span>lowlands</span>
-              <span><span class="sw" style="background:${elevColor(55)}"></span>hills</span>
-              <span><span class="sw" style="background:${elevColor(90)}"></span>peaks</span>
-              <span><span class="sw" style="background:#24506e"></span>water</span>`);
+              <span><span class="sw" style="background:${elevColor(50)}"></span>uplands</span>
+              <span><span class="sw" style="background:${elevColor(70)}"></span>highlands</span>
+              <span><span class="sw" style="background:${elevColor(95)}"></span>peaks</span>
+              <span><span class="sw" style="background:${waterElev(0.4)}"></span>water, darker = deeper</span>`);
     } else if (mode === 'evil') {
       L.push(`<span><span class="sw" style="background:#7a1430"></span>sinister</span>
               <span><span class="sw" style="background:#efe0a0"></span>holy</span>
@@ -537,6 +718,8 @@ function drawBiomeMap(m, focus, fname) {
     L.push(`<span style="color:#fff">▲ mountain peak</span>
             <span style="color:#e0b04f">◆ world construction</span>
             <span style="color:#78d2f0">— river</span>`);
+    if (mode !== 'tiles') L.push(`<span style="color:#e0d3b0">△ civilized site</span>
+            <span style="color:#e0705f">● lair</span>`);
     $('#legend').innerHTML = L.join('');
   }
 
@@ -573,6 +756,25 @@ function drawBiomeMap(m, focus, fname) {
     paint();
   });
 
+  const composeBtn = $('#composeBtn');
+  if (composeBtn) composeBtn.addEventListener('click', async () => {
+    const st = $('#composeStatus'), dfp = $('#dfpath').value.trim();
+    if (!dfp) { st.textContent = 'Enter your Dwarf Fortress install path first.'; return; }
+    composeBtn.disabled = true;
+    try {
+      st.textContent = 'Saving DF path…';
+      await getJSON('/api/config', { method: 'PUT', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ dfPath: dfp }) });
+      st.textContent = 'Composing map from DF tiles — a few seconds…';
+      const j = await getJSON('/api/world/' + encodeURIComponent(WORLD) + '/compose-map', { method: 'POST' });
+      st.textContent = 'Done. ' + (j.log || '');
+      setTimeout(() => location.reload(), 800);
+    } catch (e) {
+      st.textContent = 'Error: ' + e.message;
+      composeBtn.disabled = false;
+    }
+  });
+
   function hit(ev) {
     const rect = canvas.getBoundingClientRect();
     const x = Math.floor((ev.clientX - rect.left) / tile);
@@ -591,6 +793,8 @@ function drawBiomeMap(m, focus, fname) {
     if (rv && rv.name) lines.push(`river ${esc(rv.name)}`);
     const cs = constrAt.get(`${x},${y}`);
     for (const c of (cs || [])) lines.push(`◆ <b>${esc(c.name)}</b> <span class="muted">${esc(c.type)}</span>`);
+    const st = siteAt.get(`${x},${y}`);
+    if (st) lines.push(`${CIV_SITE.has(st.type) ? '△' : '●'} <b>${esc(st.name)}</b> <span class="muted">${esc(st.type)}</span>`);
     const reg = regionById[regionGrid[i]];
     if (reg) lines.push(`<span style="color:var(--accent2)">${esc(reg.name)}</span>${reg.evilness ? ` · <span class="chip">${esc(reg.evilness)}</span>` : ''}`);
     tip.innerHTML = lines.join('<br>');
@@ -602,6 +806,8 @@ function drawBiomeMap(m, focus, fname) {
   canvas.addEventListener('mouseleave', () => tip.style.display = 'none');
   canvas.addEventListener('click', ev => {
     const hP = hit(ev); if (!hP) return;
+    const st = siteAt.get(`${hP.x},${hP.y}`);
+    if (st) { location.hash = `#/sites/${st.id}`; return; }
     const rid = regionGrid[hP.i];
     if (rid >= 0) location.hash = `#/regions/${rid}`;
   });

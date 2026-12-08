@@ -83,6 +83,15 @@ const APP_DIR = globalThis.__LEGENDS_SEA__ ? path.dirname(process.execPath) : __
 const WORLD_DIR = process.argv[3] || path.join(APP_DIR, 'worlds');
 fs.mkdirSync(WORLD_DIR, { recursive: true });
 
+// DF install path, prompted for in the app and stored next to the worlds.
+const CFG_PATH = path.join(WORLD_DIR, '.legends-config.json');
+function dfConfig() {
+  try { return JSON.parse(fs.readFileSync(CFG_PATH, 'utf8')); } catch { return {}; }
+}
+function dfPath() {
+  return dfConfig().dfPath || process.env.LEGENDS_DF_PATH || null;
+}
+
 class HttpError extends Error {
   constructor(status, msg) { super(msg); this.status = status; }
 }
@@ -1179,6 +1188,67 @@ const server = http.createServer(async (req, res) => {
     res.end(fs.readFileSync(fp));
     return;
   }
+
+  if (url.pathname === '/api/config') {
+    if (req.method === 'GET') return jsonOut(res, 200, { dfPath: dfPath() });
+    if (req.method === 'PUT') {
+      let body = '';
+      for await (const c of req) body += c;
+      let parsed;
+      try { parsed = JSON.parse(body || '{}'); } catch { return jsonOut(res, 400, { error: 'bad json body' }); }
+      const p = String(parsed.dfPath || '').trim();
+      if (!p) return jsonOut(res, 400, { error: 'dfPath required' });
+      if (!fs.existsSync(p) || !fs.statSync(p).isDirectory())
+        return jsonOut(res, 400, { error: 'not a directory: ' + p });
+      const cfg = dfConfig();
+      cfg.dfPath = p;
+      fs.writeFileSync(CFG_PATH, JSON.stringify(cfg, null, 2));
+      return jsonOut(res, 200, { ok: true, dfPath: p });
+    }
+    return jsonOut(res, 405, { error: 'method not allowed' });
+  }
+
+  const mCompose = req.method === 'POST' && url.pathname.match(/^\/api\/world\/([^/]+)\/compose-map$/);
+  if (mCompose) {
+    const id = decodeURIComponent(mCompose[1]);
+    try {
+      if (!/^[\w.-]+$/.test(id) || id.includes('..')) throw new HttpError(400, 'bad world id');
+      const dbPath = path.join(WORLD_DIR, id + '.db');
+      if (!fs.existsSync(dbPath)) throw new HttpError(404, 'world not found');
+      const dfp = dfPath();
+      if (!dfp || !fs.existsSync(dfp))
+        throw new HttpError(400, 'no Dwarf Fortress install path set - save one in the map panel first');
+      const script = path.join(__dirname, 'tools', 'worldmap.py');
+      if (!fs.existsSync(script))
+        throw new HttpError(500, 'map composition requires running from source (tools/ is not bundled)');
+      const log = await new Promise((resolve, reject) => {
+        const p = spawn(PYTHON_BIN, [script, dbPath, '--df', dfp], { cwd: __dirname });
+        let buf = '';
+        p.on('error', e => reject(new HttpError(500, `${PYTHON_BIN} unavailable: ` + e.message)));
+        p.stdout.on('data', c => { buf += c; });
+        p.stderr.on('data', c => { buf += c; });
+        p.on('close', code => code === 0 ? resolve(String(buf))
+          : reject(new HttpError(500, String(buf).trim().split('\n').slice(-3).join(' | ') || 'exit ' + code)));
+      });
+      jsonOut(res, 200, { ok: true, log: log.trim() });
+    } catch (err) {
+      const st = err instanceof HttpError ? err.status : 500;
+      if (st === 500) console.error(err);
+      jsonOut(res, st, { error: String(err && err.message || err) });
+    }
+    return;
+  }
+
+  const mWorldMap = req.method === 'GET' && url.pathname.match(/^\/api\/worldmap\/([^/]+)$/);
+  if (mWorldMap) {
+    const id = decodeURIComponent(mWorldMap[1]);
+    if (!/^[\w.-]+$/.test(id) || id.includes('..')) return jsonOut(res, 400, { error: 'bad world id' });
+    const fp = path.join(WORLD_DIR, id + '-map', 'map.png');
+    if (!fs.existsSync(fp)) return jsonOut(res, 404, { error: 'map not composed yet' });
+    res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store' });
+    res.end(fs.readFileSync(fp));
+    return;
+  }
   const hit = matchRoute(req.method, url.pathname);
   if (hit) {
     try {
@@ -1200,14 +1270,14 @@ const server = http.createServer(async (req, res) => {
     .replace(/^(\.\.[/\\])+/, '');
   const embedded = globalThis.__LEGENDS_PUBLIC__;
   if (embedded && embedded[rel]) {
-    res.writeHead(200, { 'content-type': MIME[path.extname(rel)] || 'application/octet-stream' });
+    res.writeHead(200, { 'content-type': MIME[path.extname(rel)] || 'application/octet-stream', 'cache-control': 'no-store' });
     res.end(embedded[rel]);
     return;
   }
   const fp = path.join(__dirname, 'public', rel);
   fs.readFile(fp, (err, buf) => {
     if (err) { res.writeHead(404); res.end('not found'); return; }
-    res.writeHead(200, { 'content-type': MIME[path.extname(fp)] || 'application/octet-stream' });
+    res.writeHead(200, { 'content-type': MIME[path.extname(fp)] || 'application/octet-stream', 'cache-control': 'no-store' });
     res.end(buf);
   });
 });
