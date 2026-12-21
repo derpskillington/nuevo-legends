@@ -36,7 +36,9 @@ jobs:
           mkdir -p build/node26-dist
           if [ "$A" = "win-x64" ]; then
             curl -sL -o node.zip "https://nodejs.org/dist/v$V/node-v$V-win-x64.zip"
-            unzip -q node.zip -d nodewin
+            # windows-latest images no longer ship unzip; PowerShell's
+            # Expand-Archive is present on every runner.
+            powershell -NoProfile -Command "Expand-Archive -Path node.zip -DestinationPath nodewin"
             mv "nodewin/node-v$V-win-x64"/* build/node26-dist/
             rm -rf node.zip nodewin
             build/node26-dist/node.exe --version
