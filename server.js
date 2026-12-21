@@ -354,6 +354,38 @@ const evCols = `SELECT id,year,seconds72 AS seconds72,type,subtype,
 const evColsE = `ev.id,ev.year,ev.seconds72,ev.type,ev.subtype,
   ev.site_id AS siteId,ev.subregion_id AS subregionId,ev.x,ev.y,ev.raw`;
 
+// DF historical-event types that record internal figure/civ/site state rather
+// than narrative events. They fire in bulk at world generation (residency
+// "settled"/"wandering", civilization roster membership, position assignment,
+// site residency, job placement) and again during simulation; every meaningful
+// subset is already surfaced in the structured detail panels (Sites, Peoples &
+// allegiances, Positions, Offices, Sworn enemies). Left in an event timeline
+// they read as raw debug output — e.g. a lone "change hf state" entry — and
+// "add hf entity link" even mislabels enemy/prisoner links as "joins". Excluded
+// from timelines so they show actual history only. Both the base-format
+// (spaced) and legends_plus (underscored) spellings occur depending on export.
+const TIMELINE_SKIP = [
+  // base-format "create entity position" carries no fields at all (worldgen
+  // position definition); the legends_plus "create_entity_position" has the
+  // appointee and position name and is deliberately NOT skipped.
+  'create entity position',
+  'change hf state', 'change_hf_state',
+  'change hf body state', 'change_hf_body_state',
+  'change hf job', 'change_hf_job',
+  'add hf entity link', 'add_hf_entity_link',
+  'remove hf entity link', 'remove_hf_entity_link',
+  'add hf site link', 'add_hf_site_link',
+  'remove hf site link', 'remove_hf_site_link',
+];
+// SQL fragment excluding TIMELINE_SKIP types; pass the column prefix ('' for
+// bare evCols queries, 'ev.' / 'e.' for aliased ones).
+const evSkipSql = prefix => `${prefix}type NOT IN (${TIMELINE_SKIP.map(() => '?').join(',')})`;
+
+// Chronicle race keys: "bat men"/"antmen" (chronicle) and "bat_man"/"Ant Man"
+// (DB) all normalize to "bat man"/"ant man". Mirrored by chrNormRace in
+// public/app.js — keep the two in sync.
+const chrNormRace = s => String(s || '').toLowerCase().replace(/men$/, ' man').replace(/[_\s]+/g, ' ').trim();
+
 // --------------------------------------------------------------------------
 // endpoints
 // --------------------------------------------------------------------------
@@ -463,7 +495,7 @@ const routes = {
       JOIN sites s ON s.id=e.site_id WHERE e.subregion_id=?`, p.id);
     const seen = new Set(sites.map(s => s.id));
     for (const s of evSites) if (!seen.has(s.id)) sites.push(s);
-    const events = withActors(q(`${evCols} WHERE subregion_id=? ORDER BY COALESCE(year,id),seconds72,id`, p.id));
+    const events = withActors(q(`${evCols} WHERE subregion_id=? AND ${evSkipSql('')} ORDER BY COALESCE(year,id),seconds72,id`, p.id, ...TIMELINE_SKIP));
     const collections = q(`SELECT id,name,type,start_year AS startYear,end_year AS endYear
       FROM event_collections WHERE subregion_id=? ORDER BY start_year`, p.id);
     const figures = resolveLinks(q(`
@@ -541,8 +573,8 @@ const routes = {
       WHERE cc.entity_id=? AND c.type IN ('war','battle','site conquered','persecution','beast attack')
       ORDER BY c.start_year LIMIT 100`, p.id);
     const events = withActors(q(`SELECT DISTINCT ${evColsE} FROM events ev
-      JOIN event_civ_links cl ON cl.event_id=ev.id WHERE cl.entity_id=?
-      ORDER BY COALESCE(ev.year,ev.id),ev.seconds72,ev.id LIMIT 400`, p.id));
+      JOIN event_civ_links cl ON cl.event_id=ev.id WHERE cl.entity_id=? AND ${evSkipSql('ev.')}
+      ORDER BY COALESCE(ev.year,ev.id),ev.seconds72,ev.id LIMIT 400`, p.id, ...TIMELINE_SKIP));
     const deities = resolveLinks(q(`
       SELECT l.figure_id, l.link_type, f.name, f.race_display AS raceDisplay
       FROM figure_entity_links l JOIN figures f ON f.id=l.figure_id
@@ -650,7 +682,8 @@ const routes = {
     const lifeline = withActors(q(`
       SELECT DISTINCT ${evColsE}
       FROM events ev JOIN event_links el ON el.event_id=ev.id
-      WHERE el.figure_id=? ORDER BY ev.year, ev.seconds72`, p.id));
+      WHERE el.figure_id=? AND ${evSkipSql('ev.')}
+      ORDER BY ev.year, ev.seconds72`, p.id, ...TIMELINE_SKIP));
     const works = q(`SELECT id,title,form,style FROM written_contents WHERE author_hfid=?`, p.id);
     // artifacts: creator lives in raw json of artifact-created events
     const made = q(`SELECT DISTINCT a.id,a.name FROM events ev
@@ -893,7 +926,7 @@ const routes = {
       SELECT l.figure_id, l.link_type, f.name, f.race_display AS raceDisplay,
              f.birth_year AS birthYear, f.death_year AS deathYear
       FROM figure_site_links l JOIN figures f ON f.id=l.figure_id WHERE l.site_id=?`, p.id));
-    const events = withActors(q(`${evCols} WHERE site_id=? ORDER BY COALESCE(year,id),seconds72,id`, p.id));
+    const events = withActors(q(`${evCols} WHERE site_id=? AND ${evSkipSql('')} ORDER BY COALESCE(year,id),seconds72,id`, p.id, ...TIMELINE_SKIP));
     const region = one(`SELECT t.region_id AS regionId, r.name, r.type FROM map_tiles t
       JOIN regions r ON r.id=t.region_id WHERE t.x=? AND t.y=?`, site.x, site.y);
     const wr = one(`SELECT region_id AS regionId, r.name, r.type FROM world_tiles t
@@ -910,6 +943,7 @@ const routes = {
     const args = [];
     if (url.searchParams.get('year')) { where.push('e.year=?'); args.push(+url.searchParams.get('year')); }
     if (url.searchParams.get('type')) { where.push('e.type=?'); args.push(url.searchParams.get('type')); }
+    else { where.push(evSkipSql('e.')); args.push(...TIMELINE_SKIP); }
     if (url.searchParams.get('figure')) {
       where.push('e.id IN (SELECT event_id FROM event_links WHERE figure_id=?)');
       args.push(+url.searchParams.get('figure'));
@@ -952,7 +986,7 @@ const routes = {
       FROM event_collections WHERE id=?`, p.id);
     if (!col) return [404, { error: 'collection not found' }];
     const events = withActors(q(`${evCols} WHERE id IN (SELECT event_id FROM collection_events WHERE collection_id=?)
-      ORDER BY COALESCE(year,id),seconds72,id`, p.id));
+      AND ${evSkipSql('')} ORDER BY COALESCE(year,id),seconds72,id`, p.id, ...TIMELINE_SKIP));
     const children = q(`SELECT c.id,c.name,c.type,c.start_year AS startYear,c.end_year AS endYear,
         (SELECT COUNT(*) FROM collection_events ce WHERE ce.collection_id=c.id) AS eventCount
       FROM collection_collections cc JOIN event_collections c ON c.id=cc.child_id
@@ -1010,7 +1044,63 @@ const routes = {
 
   'GET /api/chronicle': () => {
     const row = one(`SELECT text FROM chronicle WHERE key='world_history'`);
-    return { text: row ? row.text : null };
+    const text = row ? row.text : null;
+    if (!text) return { text: null };
+    // Structural parse of the world_history.txt export.
+    // A civ header is an unindented "Name, race" line (Name may be empty —
+    // ", bat men"); indented lines belong to the preceding header; anything
+    // else stays prose (preamble before the first civ, tail after).
+    const preamble = [], civs = [], tail = [];
+    let cur = null, seenCiv = false;
+    for (const line of text.split(/\r?\n/)) {
+      if (!line.trim()) continue;
+      if (!/^\s/.test(line) && /^[^,]*,\s*[a-z]/.test(line)) {
+        const i = line.indexOf(',');
+        cur = { name: line.slice(0, i).trim(), race: line.slice(i + 1).trim(), lines: [] };
+        civs.push(cur);
+        seenCiv = true;
+        continue;
+      }
+      if (seenCiv && /^\s/.test(line)) { cur.lines.push(line); continue; }
+      (seenCiv ? tail : preamble).push(line.trim());
+    }
+    // Chronicle item names (rulers, deities) → figure ids, for links. The
+    // chronicle covers the whole world; only figures in this region's export
+    // will match.
+    const figByName = new Map();
+    for (const f of q(`SELECT id, name FROM figures`)) figByName.set(String(f.name).toLowerCase(), f.id);
+    civs.forEach((c, i) => {
+      c.i = i;
+      c.entityId = c.name
+        ? (one(`SELECT id FROM entities WHERE lower(name)=lower(?) LIMIT 1`, c.name) || {}).id ?? null
+        : null;
+      c.lines = c.lines.map(ln => {
+        const t = ln.trim();
+        if (/^\[\*\]/.test(t)) {
+          const m = t.match(/^\[\*\]\s*(.+?)\s*\(/);
+          const name = m ? m[1] : null;
+          return { kind: 'ruler', text: t, name, figId: name != null ? figByName.get(name.toLowerCase()) ?? null : null };
+        }
+        if (/,\s*deity\s*$/i.test(t)) {
+          const name = t.split(',')[0].trim();
+          return { kind: 'deity', text: t, name, figId: figByName.get(name.toLowerCase()) ?? null };
+        }
+        if (/List$|^Worship List$/.test(t) && /^\s/.test(ln)) return { kind: 'sub', text: t };
+        return { kind: 'text', text: t };
+      });
+    });
+    // Unnamed "civilization" entities per race — the blank chronicle entries
+    // (", bat men") have no name to join on, but their races line up 1:1 with
+    // the NULL-name civs, so offer a count + browse link.
+    const unnamed = {};
+    for (const r of q(`SELECT COALESCE(race_display, race) AS race, COUNT(*) AS n
+      FROM entities WHERE type='civilization' AND (name IS NULL OR name='') GROUP BY 1`)) {
+      if (!r.race) continue;
+      const k = chrNormRace(r.race);
+      if (!unnamed[k]) unnamed[k] = { count: 0, token: r.race };
+      unnamed[k].count += r.n;
+    }
+    return { text, preamble, civs, tail, unnamed };
   },
 
   'GET /api/search': (p, url) => {

@@ -66,11 +66,18 @@ function regionLink(id) { return `<a href="#/regions/${id}">${esc(regionName(id)
 
 function evNameOf(ev, role) {
   const a = (ev.actors || []).find(x => x.role === role);
-  return a ? `<b>${esc(a.name)}</b>` : null;
+  // Link (not bold): the timeline's raw-type footer was removed, and these
+  // names are the timeline's main figure navigation. Legends_plus exports
+  // leave most figure names NULL (they reference the base world by id), so
+  // fall back to the /api/names cache, which carries "Unnamed <race> #id".
+  if (!a) return null;
+  return `<a href="#/figures/${a.figureId}">${esc(a.name || figName(a.figureId))}</a>`;
 }
 function civOf(ev, role) {
   const c = (ev.civLinks || []).find(x => x.role === role);
-  return c ? `<b>${esc(c.name)}</b>` : null;
+  // Same NULL-name fallback as evNameOf; every entity in a pure
+  // legends_plus world is unnamed.
+  return c ? `<b>${esc(c.name || civName(c.entityId))}</b>` : null;
 }
 function rawArr(raw, key) {
   const v = raw[key];
@@ -78,6 +85,12 @@ function rawArr(raw, key) {
   return Array.isArray(v) ? v : [v];
 }
 function num(v) { const n = parseInt(v, 10); return Number.isNaN(n) ? null : n; }
+// raw-id → link helpers. DF writes -1 for "no value"; figLink/civLink/siteLink
+// would render those as "figure #-1" etc., so guard and fall back to prose.
+const figOr = (v, fb) => { const n = num(v); return n != null && n >= 0 ? figLink(n) : fb; };
+const civOr = (v, fb) => { const n = num(v); return n != null && n >= 0 ? civLink(n) : fb; };
+const siteOr = (v, fb) => { const n = num(v); return n != null && n >= 0 ? siteLink(n) : fb; };
+const artLink = v => { const n = num(v); return n != null && n >= 0 ? `<a href="#/artifacts/${n}">artifact #${n}</a>` : null; };
 
 function evDesc(ev) {
   const raw = typeof ev.raw === 'string' ? JSON.parse(ev.raw) : (ev.raw || {});
@@ -100,7 +113,7 @@ function evDesc(ev) {
       const cause = raw.cause ? ` of ${esc(String(raw.cause).toLowerCase())}` : '';
       return P([`${subj} dies${cause}${slayer ? ` at the hands of ${slayer}` : race}`, where]);
     }
-    case 'hf wounded': return P([`${evNameOf(ev, 'wounded')} wounds ${subj}`, where]);
+    case 'hf wounded': return P([`${evNameOf(ev, 'wounded')} is wounded by ${evNameOf(ev, 'wounder')}`, where]);
     case 'add hf entity link':
       return `${subj ?? figName(num(raw.hfid))} joins ${civOf(ev, 'civ') ?? civLink(num(raw.civ_id))}${raw.link === 'position' ? ` (position ${esc(raw.position_id)})` : ''}`;
     case 'remove hf entity link': return `${subj} leaves ${civOf(ev, 'civ') ?? civLink(num(raw.entity_id))}`;
@@ -110,7 +123,7 @@ function evDesc(ev) {
     case 'item stolen': return `an item is stolen${site ? ` from ${site}` : ''}`;
     case 'creature devoured': return P([`a creature is devoured`, where]);
     case 'add hf hf link': return `${subj} forms a bond with ${evNameOf(ev, 'party b') ?? figName(num(raw.group_2_hfid))}`;
-    case 'hf abducted': return P([`${subj} is abducted by ${evNameOf(ev, 'snatcher')}`, where]);
+    case 'hf abducted': return P([`${evNameOf(ev, 'target')} is abducted by ${evNameOf(ev, 'snatcher')}`, where]);
     case 'hf travel': return P([`${evNameOf(ev, 'traveler') ?? figLink(num(raw.group_hfid))} travels`, region ? `to ${region}` : null]);
     case 'created site': return `${civOf(ev, 'civ') ?? civLink(num(raw.civ_id))} founds ${site ?? siteLink(num(raw.site_id))}`;
     case 'ceremony': return P([`ceremony held by ${civOf(ev, 'civ') ?? civLink(num(raw.civ_id))}`, where]);
@@ -145,26 +158,30 @@ function evDesc(ev) {
       const g2 = rawArr(raw, 'group_2_hfid').map(n => figLink(num(n))).join(', ');
       return P([`${g1} reunites with ${g2}`, where]);
     }
-    case 'failed intrigue corruption': return P([`${evNameOf(ev, 'corruptor') ?? figLink(num(raw.corruptor_hfid))} fails to corrupt ${subj}`,
+    case 'failed intrigue corruption': return P([`${evNameOf(ev, 'corruptor') ?? figLink(num(raw.corruptor_hfid))} fails to corrupt ${evNameOf(ev, 'target')}`,
       raw.method ? `(${esc(raw.method)}, ${esc((raw.action || '').toLowerCase())})` : '', where]);
-    case 'hf convicted': return P([`${subj} is convicted of <b>${esc((raw.crime || '').toLowerCase())}</b>${raw.prison_months ? ` — ${esc(raw.prison_months)} months imprisonment` : ''}`]);
+    case 'hf convicted': return P([`${evNameOf(ev, 'convicted')} is convicted of <b>${esc((raw.crime || '').toLowerCase())}</b>${raw.prison_months ? ` — ${esc(raw.prison_months)} months imprisonment` : ''}`]);
     case 'entity persecuted': return `${civOf(ev, 'target civ') ?? civLink(num(raw.target_entity_id))} is persecuted`;
     case 'hf new pet': return P([`${figLink(num(raw.group_hfid))} acquires a pet`, where]);
     case 'body abused': return P([`a body is abused`, where]);
-    case 'hf equipment purchase': return P([`${subj} purchases equipment`, where]);
+    case 'hf equipment purchase': return P([`${evNameOf(ev, 'traveler')} purchases equipment`, where]);
     case 'hf recruited unit type for entity': return `${subj} recruits ${esc((raw.unit_type || '').toLowerCase())} for ${civLink(num(raw.entity_id))}`;
     case 'hf gains secret goal': return `${subj} gains a secret goal`;
-    case 'hf attacked site': return P([`${subj} attacks ${site}`, where]);
-    case 'hf destroyed site': return P([`${subj} destroys ${site}`, where]);
+    case 'hf attacked site': return P([`${evNameOf(ev, 'attacker') ?? subj} attacks ${site}`, region ? `in ${region}` : null]);
+    case 'hf destroyed site': return P([`${evNameOf(ev, 'attacker') ?? subj} destroys ${site}`, region ? `in ${region}` : null]);
     case 'building profile acquired': return `${civLink(num(raw.entity_id)) ?? ''} acquires a building plan`;
-    case 'site dispute': return `dispute over ${site}`;
+    case 'site dispute': return P([`${civOf(ev, 'party a') ?? civOr(raw.entity_id_1, 'Two powers')} and ${civOf(ev, 'party b') ?? civOr(raw.entity_id_2, 'another')} dispute ${esc(String(raw.dispute || 'the site').replace(/_/g, ' '))}`]);
     case 'entity primary criminals': return `${civLink(num(raw.entity_id))} designates criminals`;
     case 'change hf body state': return `${subj}'s body is changed: ${esc((raw.new_race || '').toLowerCase())}`;
-    case 'changed creature type': return `${subj} is changed into ${esc(String(raw.new_race ?? '').toLowerCase().replace(/_/g, ' '))}`;
+    case 'changed creature type': return `${evNameOf(ev, 'changed')} is changed into ${esc(String(raw.new_race ?? '').toLowerCase().replace(/_/g, ' '))}`;
     // ---- expanded (legends_plus) snake_case types ----
-    case 'hist_figure_died': return P([`${subj} dies${raw.death_cause ? ` (${esc(String(raw.death_cause).replace(/_/g, ' '))})` : ''}`,
-      evNameOf(ev, 'slayer') ? `slain by ${evNameOf(ev, 'slayer')}` : null, where]);
-    case 'hist_figure_wounded': return P([`${subj} is wounded`,
+    case 'hist_figure_died': {
+      const slayer = evNameOf(ev, 'slayer');
+      const slayerId = num(raw.slayer_hf);
+      const race = raw.slayer_race && !(slayerId > 0) ? ` by a <b>${esc(String(raw.slayer_race).toLowerCase().replace(/_/g, ' '))}</b>` : '';
+      return P([`${evNameOf(ev, 'victim') ?? subj} dies${raw.death_cause ? ` of ${esc(String(raw.death_cause).toLowerCase().replace(/_/g, ' '))}` : ''}${slayer ? ` at the hands of ${slayer}` : race}`, where]);
+    }
+    case 'hist_figure_wounded': return P([`${evNameOf(ev, 'wounded') ?? subj} is wounded`,
       evNameOf(ev, 'wounder') ? `by ${evNameOf(ev, 'wounder')}` : null,
       raw.injury_type ? `(${esc(String(raw.injury_type).replace(/_/g, ' '))})` : null, where]);
     case 'add_hf_entity_link': return P([`${subj} joins ${civOf(ev, 'civ') ?? civLink(num(raw.civ))}`,
@@ -181,20 +198,34 @@ function evDesc(ev) {
       evNameOf(ev, 'creator') ? `by ${evNameOf(ev, 'creator')}` : null, where]);
     case 'item_stolen': return P([`a ${esc((raw.item_type || 'item').replace(/_/g, ' '))}${raw.mat ? ` of ${esc(raw.mat)}` : ''} is stolen`,
       subj ? `by ${subj}` : null, where,
-      num(raw.stash_site) != null ? `→ stashed at ${siteLink(num(raw.stash_site))}` : null]);
-    case 'assume_identity': return P([`${subj} assumes the identity <b>${esc(raw.identity_name || '')}</b>`,
+      num(raw.stash_site) >= 0 ? `→ stashed at ${siteLink(num(raw.stash_site))}` : null]);
+    case 'assume_identity': return P([`${evNameOf(ev, 'trickster') ?? subj} assumes the identity <b>${esc(raw.identity_name || '')}</b>`,
       num(raw.target) >= 0 ? `targeting ${figLink(num(raw.target))}` : null, where]);
-    case 'creature_devoured': return P([`${subj} devours a creature`, where]);
-    case 'hist_figure_new_pet': return P([`${subj} acquires ${esc(raw.pets || 'a pet')}`, where]);
+    case 'creature_devoured': {
+      const victim = evNameOf(ev, 'victim') ?? (raw.race ? `a <b>${esc(String(raw.race).toLowerCase())}</b>` : 'a creature');
+      return P([`${evNameOf(ev, 'eater') ?? 'A creature'} devours ${victim}`, where]);
+    }
+    case 'hist_figure_new_pet': return P([`${num(raw.group) >= 0 ? figLink(num(raw.group)) : 'A figure'} acquires ${esc(raw.pets || 'a pet')}`, where]);
     case 'change_hf_state': return `${subj} becomes ${esc((raw.state || '').toLowerCase().replace(/_/g, ' '))}`;
     case 'change_hf_job': return `${subj} takes up the post of ${esc((raw.job || '').toLowerCase().replace(/_/g, ' '))}`;
-    case 'change_creature_type': return `${subj} is transformed into ${esc(String(raw.new_type ?? raw.new_race ?? '?').replace(/_/g, ' '))}`;
-    case 'hf_learns_secret': return P([`${subj} learns a secret`,
-      num(raw.knower_of) != null ? '' : null, where]);
-    case 'hf_act_on_building': return P([`${subj} acts upon a structure`, where]);
-    case 'created_building': return P([`${civOf(ev, 'civ') ?? civLink(num(raw.civ)) ?? subj ?? 'a power'} raises a ${esc((raw.structure_type || 'building').replace(/_/g, ' '))}`, where]);
+    case 'change_creature_type': return `${num(raw.changee) >= 0 ? figLink(num(raw.changee)) : 'A creature'} is transformed into ${esc(String(raw.new_type ?? raw.new_race ?? '?').replace(/_/g, ' '))}`;
+    case 'hf_learns_secret': return P([`${num(raw.student) >= 0 ? figLink(num(raw.student)) : 'A figure'} learns a secret${raw.secret_text ? `: <b>${esc(raw.secret_text)}</b>` : ''}`, where]);
+    case 'hf_act_on_building': return P([`${subj ?? 'A figure'} ${({ prayedinside: 'prays inside', profane: 'profanes', disturb: 'disturbs' })[raw.action] ?? 'acts upon'} a structure`, where]);
+    case 'hf_does_interaction': return P([`${num(raw.doer) >= 0 ? figLink(num(raw.doer)) : 'A figure'} ${esc(raw.interaction_action || 'interacts')}`, where]);
+    case 'created_building': {
+      const cid = num(raw.civ);
+      const who = civOf(ev, 'civ') ?? (cid != null && cid >= 0 ? civLink(cid) : null)
+        ?? (num(raw.builder_hf) >= 0 ? figLink(num(raw.builder_hf)) : null) ?? subj ?? 'A power';
+      return P([`${who} raises a ${esc(String(raw.structure_type || 'building').replace(/_/g, ' '))}`, where]);
+    }
     case 'replace_building': return P([`a ${esc((raw.structure_type || 'building').replace(/_/g, ' '))} is rebuilt`, where]);
-    case 'entity_action': return P([`${civOf(ev, 'civ') ?? civLink(num(raw.civ)) ?? 'a power'}: ${esc((raw.action || 'acts').replace(/_/g, ' '))}`, where]);
+    case 'entity_action': {
+      const eid = num(raw.entity) ?? num(raw.civ);
+      const who = civOf(ev, 'entity') ?? civOf(ev, 'civ') ?? (eid != null && eid >= 0 ? civLink(eid) : null) ?? 'A power';
+      const act = { entity_relocate: 'relocates', entity_primary_criminals: 'designates its criminals' }[raw.action]
+        ?? esc(String(raw.action || 'acts').replace(/_/g, ' '));
+      return P([`${who} ${act}`, where]);
+    }
     case 'sitegovernment': return `${civOf(ev, 'civ') ?? civLink(num(raw.civ)) ?? 'a power'} establishes rule${site ? ` at ${site}` : ''}`;
     case 'war_peace_accepted': return `peace is accepted${where ? ' ' + where : ''}`;
     case 'war_peace_rejected': return `peace is rejected${where ? ' ' + where : ''}`;
@@ -238,8 +269,78 @@ function evDesc(ev) {
     case 'militaryunit': return P([`a military unit musters`, where]);
     case 'histeventcollection': return P([`a chronicle is gathered`, where]);
     case 'order_of_precedence': return P([`the order of precedence shifts`, where]);
-    case 'create_entity_position': return `${civOf(ev, 'civ') ?? civLink(num(raw.civ)) ?? 'a power'} creates the position of ${esc((raw.position_id ?? '').toString())}`;
-    case 'appointer': return P([`${evNameOf(ev, 'appointer') ?? civOf(ev, 'civ') ?? 'a power'} appoints ${subj}`, where]);
+    case 'create_entity_position': {
+      const pos = esc(String(raw.position ?? raw.position_id ?? 'a position'));
+      const civ = civOf(ev, 'civ') ?? (num(raw.civ) >= 0 ? civLink(num(raw.civ)) : null) ?? 'A power';
+      return subj ? P([`${subj} is appointed to <b>${pos}</b> by ${civ}`, where])
+        : P([`${civ} creates the position of <b>${pos}</b>`, where]);
+    }
+    // ---- remaining base-format types that reach timelines ----
+    case 'remove hf hf link': return P([`${subj} severs ties with ${evNameOf(ev, 'target') ?? figOr(raw.hfid_target, 'another figure')}`]);
+    case 'remove hf site link': return P([`${subj ?? 'A figure'} departs ${site ?? siteOr(raw.site_id, 'a site')}`]);
+    case 'hfs formed reputation relationship': {
+      const a = figOr(raw.hfid1, 'Two figures'), b = figOr(raw.hfid2, 'each other');
+      const r1 = String(raw.hf_rep_1_of_2 || '').replace(/_/g, ' '), r2 = String(raw.hf_rep_2_of_1 || '').replace(/_/g, ' ');
+      return P([`${a} sees ${b} as ${esc(r1)}${r2 ? `; ${esc(r2)} in return` : ''}`, where]);
+    }
+    case 'hfs formed intrigue relationship': {
+      const a = evNameOf(ev, 'corruptor') ?? figOr(raw.corruptor_hfid, 'Someone');
+      const b = evNameOf(ev, 'target') ?? figOr(raw.target_hfid, 'someone');
+      return P([`${a} plots against ${b}${raw.method ? ` (${esc(String(raw.method).replace(/_/g, ' '))})` : ''}`, where]);
+    }
+    case 'hf relationship denied': {
+      const target = evNameOf(ev, 'target') ?? figOr(raw.target_hfid, 'another figure');
+      return P([`${figOr(raw.seeker_hfid, 'Someone')} is denied as ${target}'s ${esc(String(raw.relationship || 'bond').replace(/_/g, ' '))}${raw.reason ? ` — ${esc(String(raw.reason).replace(/_/g, ' '))}` : ''}`, where]);
+    }
+    case 'failed frame attempt': return P([
+      `${figOr(raw.framer_hfid, 'Someone')} fails to frame ${evNameOf(ev, 'target') ?? figOr(raw.target_hfid, 'a figure')}${raw.crime ? ` (${esc(String(raw.crime).toLowerCase())})` : ''}`, where]);
+    case 'gamble': {
+      const oldA = num(raw.old_account), newA = num(raw.new_account);
+      const res = oldA != null && newA != null && newA !== oldA ? (newA > oldA ? ' — and wins' : ' — and loses') : '';
+      return P([`${figOr(raw.gambler_hfid, 'A figure')} gambles${res}`, where]);
+    }
+    case 'hf confronted': return P([`${subj ?? 'A figure'} is confronted${raw.situation ? ` — ${esc(String(raw.situation).replace(/_/g, ' '))}` : ''}`, where]);
+    case 'hf learns secret': return P([`${figOr(raw.student_hfid, 'A figure')} learns a secret${artLink(raw.artifact_id) ? ` through ${artLink(raw.artifact_id)}` : ''}`, where]);
+    case 'hf performed horrible experiments': return P([`${evNameOf(ev, 'traveler') ?? figOr(raw.group_hfid, 'A figure')} performs horrible experiments`, where]);
+    case 'hf prayed inside structure': return P([`${subj ?? 'A figure'} prays inside a structure`, where]);
+    case 'hf preach': return P([`${figOr(raw.speaker_hfid, 'A figure')} preaches${raw.topic ? ` — ${esc(String(raw.topic).replace(/_/g, ' '))}` : ''}`, where]);
+    case 'knowledge discovered': return P([`${subj ?? 'A figure'} gains knowledge${raw.knowledge ? ` (${esc(String(raw.knowledge).replace(/_/g, ' ').replace(/:/g, ' / '))})` : ''}`, where]);
+    case 'new site leader': return P([`${figOr(raw.new_leader_hfid, 'A figure')} becomes leader of ${site ?? siteOr(raw.site_id, 'the site')}`]);
+    case 'reclaim site': return P([`${civOr(raw.civ_id, 'A power')} reclaims ${site ?? siteOr(raw.site_id, 'a ruined site')}`]);
+    case 'site taken over': return P([`${site ?? siteOr(raw.site_id, 'a site')} is taken over by ${civOr(raw.new_site_civ_id, 'a power')}`]);
+    case 'site tribute forced': return P([`${civOr(raw.attacker_civ_id, 'A power')} forces tribute from ${civOr(raw.site_civ_id, 'the site')}${site ? ` at ${site}` : ''}`]);
+    case 'entity dissolved': return P([`${civOr(raw.entity_id, 'A civilization')} dissolves${raw.reason ? ` — ${esc(String(raw.reason).replace(/_/g, ' '))}` : ''}`, where]);
+    case 'entity incorporated': return P([`${civOr(raw.joiner_entity_id, 'A civilization')} is incorporated into ${civOr(raw.joined_entity_id, 'another civilization')}`, where]);
+    case 'entity breach feature layer': return P([`${civOr(raw.civ_entity_id, 'A power')} breaches the lands at ${site ?? siteOr(raw.site_id, 'a frontier site')}`]);
+    case 'created structure': return P([`${evNameOf(ev, 'builder') ?? figOr(raw.builder_hfid, 'A power')} raises a structure`, where]);
+    case 'created world construction': return P([`${civOr(raw.civ_id, 'A power')} completes a great construction`]);
+    case 'trade': return P([`${figOr(raw.trader_hfid, 'A trader')} trades between ${siteOr(raw.source_site_id, 'one site')} and ${siteOr(raw.dest_site_id, 'another')}`]);
+    case 'artifact given': return P([`${figOr(raw.giver_hist_figure_id, 'Someone')} gives ${artLink(raw.artifact_id) ?? 'an artifact'} to ${figOr(raw.receiver_hist_figure_id, 'someone')}`, where]);
+    case 'artifact lost': return P([`${artLink(raw.artifact_id) ?? 'An artifact'} is lost`, where]);
+    case 'artifact found': return P([`${figOr(raw.hist_figure_id, 'A figure')} finds ${artLink(raw.artifact_id) ?? 'an artifact'}`, where]);
+    case 'artifact possessed': return P([`${figOr(raw.hist_figure_id, 'A figure')} takes possession of ${artLink(raw.artifact_id) ?? 'an artifact'}`, where]);
+    case 'artifact recovered': return P([`${figOr(raw.hist_figure_id, 'A figure')} recovers ${artLink(raw.artifact_id) ?? 'an artifact'}`, where]);
+    case 'artifact claim formed': return P([`${figOr(raw.hist_figure_id, 'A figure')} lays claim to ${artLink(raw.artifact_id) ?? 'an artifact'}${raw.claim ? ` (${esc(String(raw.claim).toLowerCase())})` : ''}`, where]);
+    case 'poetic form created': return P([`${figOr(raw.hist_figure_id, 'A figure')} creates a new poetic form`, where]);
+    // ---- types from longer-history exports (region2/3) ----
+    case 'add hf entity honor': return P([`${evNameOf(ev, 'subject') ?? figOr(raw.hfid, 'A figure')} is honored by ${civOf(ev, 'entity') ?? civOr(raw.entity_id, 'a power')}`, where]);
+    case 'artifact copied': return P([`${artLink(raw.artifact_id) ?? 'An artifact'} is copied${num(raw.dest_site_id) >= 0 ? ` to ${siteOr(raw.dest_site_id, 'another site')}` : ''}`]);
+    case 'artifact destroyed': return P([`${artLink(raw.artifact_id) ?? 'An artifact'} is destroyed`, where]);
+    case 'dance form created': return P([`${evNameOf(ev, 'author') ?? figOr(raw.hist_figure_id, 'A figure')} creates a new dance form`, where]);
+    case 'entity equipment purchase': return P([`${civOf(ev, 'entity') ?? civOr(raw.entity_id, 'A power')} purchases equipment${raw.new_equipment_level ? ` (level ${esc(raw.new_equipment_level)})` : ''}`, where]);
+    case 'entity overthrown': return P([`${figOr(raw.overthrown_hfid, 'A ruler')} is overthrown${num(raw.pos_taker_hfid) >= 0 ? ` — ${figOr(raw.pos_taker_hfid)} takes the position` : ''}`, where]);
+    case 'hf disturbed structure': return P([`${evNameOf(ev, 'subject') ?? figOr(raw.hist_fig_id, 'A figure')} disturbs a structure`, where]);
+    case 'hf does interaction': return P([`${figOr(raw.doer_hfid, 'A figure')} interacts with ${evNameOf(ev, 'target') ?? figOr(raw.target_hfid, 'another figure')}`, where]);
+    case 'hf enslaved': return P([`${figOr(raw.enslaved_hfid, 'A figure')} is enslaved${num(raw.seller_hfid) >= 0 ? ` — sold by ${figOr(raw.seller_hfid)}` : ''}${num(raw.moved_to_site_id) >= 0 ? ` and moved to ${siteOr(raw.moved_to_site_id)}` : ''}`]);
+    case 'hf interrogated': return P([`${figOr(raw.interrogator_hfid, 'Someone')} interrogates ${evNameOf(ev, 'target') ?? figOr(raw.target_hfid, 'a prisoner')}`, where]);
+    case 'hf profaned structure': return P([`${evNameOf(ev, 'subject') ?? figOr(raw.hist_fig_id, 'A figure')} profanes a structure`, where]);
+    case 'hf revived': return P([`${evNameOf(ev, 'subject') ?? figOr(raw.hfid, 'A figure')} is revived${num(raw.actor_hfid) >= 0 ? ` by ${figOr(raw.actor_hfid)}` : ''}`, where]);
+    case 'hf viewed artifact': return P([`${figOr(raw.hist_fig_id, 'A figure')} views ${artLink(raw.artifact_id) ?? 'an artifact'}`, where]);
+    case 'holy city declaration': return P([`${site ?? siteOr(raw.site_id, 'A site')} is declared a holy city`]);
+    case 'musical form created': return P([`${evNameOf(ev, 'author') ?? figOr(raw.hist_figure_id, 'A figure')} creates a new musical form`, where]);
+    case 'regionpop incorporated into entity': return P([`${civOr(raw.join_entity_id, 'A power')} incorporates the local population`, where]);
+    case 'replaced structure': return P([`${civOf(ev, 'civ') ?? civOf(ev, 'site owner') ?? civOr(raw.civ_id, 'A power')} replaces a structure`, where]);
+    case 'site retired': return P([`${site ?? siteOr(raw.site_id, 'A site')} is retired`]);
     default: {
       const actors = (ev.actors || []).slice(0, 3).map(a => figLink(a.figureId)).join(', ');
       return P([esc(t), actors ? `(${actors})` : '', where]);
@@ -249,7 +350,7 @@ function evDesc(ev) {
 
 function defGen(ev) {
   const d = (ev.actors || []).find(a => a.role === 'defender general');
-  return d ? `<b>${esc(d.name)}</b>` : null;
+  return d ? `<b>${esc(d.name || figName(d.figureId))}</b>` : null;
 }
 
 function eventTimeline(events, majorTypes = ['hf died', 'created site', 'destroyed site', 'field battle', 'entity created', 'attacked site', 'hf convicted',
@@ -259,7 +360,6 @@ function eventTimeline(events, majorTypes = ['hf died', 'created site', 'destroy
     `<div class="tl-item ${majorTypes.includes(ev.type) ? 'major' : ''}">
        <span class="tl-year">${ev.year != null ? 'Y' + ev.year : '#' + ev.id}</span>
        <span class="tl-desc">${evDesc(ev)}</span>
-       <div class="small muted">${esc(ev.type)}${ev.subtype ? ' · ' + esc(ev.subtype) : ''}${ev.site ? ` · ${esc(ev.site.name)}` : ''}${ev.region ? ` · ${esc(ev.region.name)}` : ''}${ev.actors && ev.actors.length ? ` · ${ev.actors.map(a => esc(a.role) + ' ' + figLink(a.figureId)).join(' · ')}` : ''}</div>
      </div>`).join('') + `</div>`;
 }
 
@@ -1117,6 +1217,59 @@ function figTable(rows, sortable) {
     ${figRows(rows)}</tbody></table>`;
 }
 
+// Scrollable list boxes capped at N visible names: wrap a figTable in
+// <div class="list-scroll" data-cap-rows="14"> and call applyScrollCaps
+// after render. Row height varies with wrapping, so cap at the measured
+// height of the first N rows rather than a guessed px value; the sticky
+// table head keeps column labels visible while the box scrolls.
+function applyScrollCaps(scope = document) {
+  for (const el of scope.querySelectorAll('.list-scroll[data-cap-rows]')) {
+    const table = el.querySelector('table');
+    const rows = table?.tBodies[0] ? [...table.tBodies[0].rows] : [];
+    if (!rows.length) { el.style.maxHeight = ''; continue; }
+    const n = +el.dataset.capRows || 14;
+    const theadH = table.tHead ? table.tHead.getBoundingClientRect().height : 0;
+    const bodyH = rows.slice(0, n).reduce((s, r) => s + r.getBoundingClientRect().height, 0);
+    el.style.maxHeight = Math.ceil(theadH + bodyH) + 'px';
+  }
+}
+window.addEventListener('resize', () => { applyScrollCaps(); balanceCols(); });
+
+// Even out the two columns of a .cols2[data-balance] grid: repeatedly move
+// the best-fit panel from the taller column to the shorter one (the
+// Members+Sites .colunit counts as a single piece) until no move can reduce
+// the height gap, so neither column leaves a big empty stretch. Runs after
+// applyScrollCaps so the Members box is already at its capped height.
+function balanceCols(scope = document) {
+  if (matchMedia('(max-width: 1100px)').matches) return; // one column: nothing to even out
+  for (const cols of scope.querySelectorAll('.cols2[data-balance]')) {
+    const [a, b] = cols.children;
+    if (!a || !b) continue;
+    const M = 18; // .panel margin-bottom
+    const h = el => el.getBoundingClientRect().height + M;
+    let hA = [...a.children].reduce((s, el) => s + h(el), 0);
+    let hB = [...b.children].reduce((s, el) => s + h(el), 0);
+    for (;;) {
+      const fromIsA = hA >= hB;
+      const from = fromIsA ? a : b;
+      const to = fromIsA ? b : a;
+      const gap = Math.abs(hA - hB);
+      let best = null, bestGap = gap;
+      for (const el of [...from.children]) {
+        const he = h(el);
+        if (he >= gap) continue; // would overshoot to the other side
+        const ng = Math.abs(gap - 2 * he);
+        if (ng < bestGap) { bestGap = ng; best = el; }
+      }
+      if (!best) break;
+      from.removeChild(best);
+      to.appendChild(best);
+      const he = h(best);
+      if (fromIsA) { hA -= he; hB += he; } else { hB -= he; hA += he; }
+    }
+  }
+}
+
 // Infinite "load more" for /api/figures-backed lists: a sentinel below the
 // table pulls the next page (limit/offset) whenever it scrolls into view,
 // so long lists never dead-end. `base` carries every filter/sort param;
@@ -1520,7 +1673,7 @@ route('/civs/:id', async ([id]) => {
     <a class="back" href="${backHref('civ', '#/civs')}">← Civilizations</a>
     <div class="figure-head"><h2>${esc(e.name || civName(e.id))}</h2>${e.race ? raceChip(e.race, e.raceDisplay) : ''}<span class="chip">${d.members.length} known members</span>${popTotal ? `<span class="chip mono">pop ${popTotal}</span>` : ''}${e.type ? `<span class="chip">${esc(e.type)}</span>` : ''}</div>
     <div class="sub">Allegiances, leaders, sites and the events that shaped this people.</div>
-    <div class="cols2"><div>
+    <div class="cols2" data-balance><div>
       ${d.holders && d.holders.length ? `<div class="panel"><h3>Positions of power</h3><table class="list"><thead><tr><th>Office</th><th>Holder</th></tr></thead><tbody>
         ${d.holders.map(l => `<tr class="click" onclick="location.hash='#/figures/${l.figureId}'"><td><b>${esc(l.title || 'position #' + l.positionId)}</b></td><td>${esc(l.figure || figName(l.figureId))}</td></tr>`).join('')}</tbody></table></div>` : ''}
       ${!d.holders?.length && d.leaders.length ? `<div class="panel"><h3>Positions of power</h3><table class="list"><thead><tr><th>Holder</th><th>Office</th><th>From</th></tr></thead><tbody>
@@ -1531,12 +1684,16 @@ route('/civs/:id', async ([id]) => {
       ${d.children && d.children.length ? `<div class="panel"><h3>Daughter settlements (${d.children.length})</h3>${d.children.map(c => `<div class="small" style="padding:2px 0">${civLink(c.id)} ${c.raceDisplay ? raceChip('', c.raceDisplay) : ''}${c.population ? `<span class="mono muted"> pop ${c.population}</span>` : ''}</div>`).join('')}</div>` : ''}
       ${d.occasions && d.occasions.length ? `<div class="panel"><h3>Occasions</h3>${d.occasions.map(o => `<div class="small" style="padding:2px 0"><b>${esc(o.name || 'occasion')}</b>${o.events ? ` <span class="muted">· ${JSON.parse(o.events).length} events</span>` : ''}</div>`).join('')}</div>` : ''}
       ${popBreak.length ? `<div class="panel"><h3>Population</h3><div class="skills">${popBreak.map(p => `<div class="skill-row"><span>${esc(p.race)}</span><div class="skill-bar"><i style="width:${Math.max(3, p.population / popBreak[0].population * 100)}%"></i></div><span class="mono muted">${p.population}</span></div>`).join('')}</div></div>` : ''}
-      ${d.sites.length ? `<div class="panel"><h3>Sites</h3>${d.sites.map(s => `<div class="small" style="padding:2px 0">${siteLink(s.id)} <span class="chip">${esc(s.type)}</span></div>`).join('')}</div>` : ''}
       ${d.wars.length ? `<div class="panel"><h3>Conflicts</h3>${d.wars.map(w => `<div class="small" style="padding:3px 0"><a href="#/wars/${w.id}">${esc(w.name || w.type)}</a> <span class="chip">${esc(w.type)}</span> <span class="mono muted">Y${w.startYear}–${w.endYear}</span>${w.parties ? `<div class="muted">${esc(w.parties)}</div>` : ''}</div>`).join('')}</div>` : ''}
     </div><div>
-      <div class="panel"><h3>Members</h3>${figTable(d.members)}</div>
+      <div class="colunit">
+      <div class="panel"><h3>Members</h3><div class="list-scroll" data-cap-rows="14">${figTable(d.members)}</div></div>
+      ${d.sites.length ? `<div class="panel"><h3>Sites</h3>${d.sites.map(s => `<div class="small" style="padding:2px 0">${siteLink(s.id)} <span class="chip">${esc(s.type)}</span></div>`).join('')}</div>` : ''}
+      </div>
     </div></div>
     <div class="panel"><h3>History (${d.events.length} events)</h3>${eventTimeline(d.events.slice(0, 120))}</div>`;
+  applyScrollCaps(content);
+  balanceCols(content);
 });
 
 // ---- regions
@@ -1702,32 +1859,80 @@ route('/wars/:id', async ([id]) => {
 });
 
 // ---- chronicle (world_history.txt)
+// The server (/api/chronicle) parses the export structurally: preamble prose,
+// civ entries {i, name, race, entityId, lines[{kind,text,name,figId}]}, tail
+// prose, and unnamed-civ counts per race.
+const chrNormRace = s => String(s || '').toLowerCase().replace(/men$/, ' man').replace(/[_\s]+/g, ' ').trim();
+
+function chrLine(l) {
+  if (l.kind === 'sub') return `<div class="chr-sub">${esc(l.text)}</div>`;
+  if (l.kind === 'ruler') {
+    const m = l.text.match(/^\[\*\]\s*.+?\s*(\([\s\S]*)?$/);
+    const who = l.figId != null ? figLink(l.figId) : esc(l.name || l.text);
+    return `<div class="chr-leader">★ ${who}${m && m[1] ? ' ' + esc(m[1]) : ''}</div>`;
+  }
+  if (l.kind === 'deity') {
+    const who = l.figId != null ? figLink(l.figId) : esc(l.name || l.text);
+    return `<div class="chr-leader">${who} <span class="chip">deity</span></div>`;
+  }
+  return `<div class="chr-text">${esc(l.text)}</div>`;
+}
+
 route('/chronicle', async () => {
   const d = await getJSON('/api/chronicle');
   if (!d.text) {
     content.innerHTML = `<h2>Chronicle</h2><p class="muted">No chronicle uploaded. Drop the DFHack <span class="mono">world_history.txt</span> companion file on the upload screen to add one.</p>`;
     return;
   }
-  const lines = d.text.split(/\r?\n/);
+  const prose = t => /^[A-Z]/.test(t) && t.length < 60 && !/[.]$/.test(t)
+    ? `<h3 class="chr-section">${esc(t)}</h3>` : `<div class="chr-text">${esc(t)}</div>`;
   const html = [];
-  for (const line of lines) {
-    const t = line.trim();
-    if (!t) { html.push('<div class="chr-gap"></div>'); continue; }
-    if (/^[^,]*,\s*[a-z]/.test(t)) {
-      const [nm, race] = t.split(/,\s*/);
-      html.push(`<div class="chr-civ"><b>${esc(nm || 'Unnamed')}${race ? ` <span class="chip">${esc(race.toLowerCase())}</span>` : ''}</b></div>`);
-    } else if (/^\[/.test(t) || /^\s/.test(line)) {
-      html.push(`<div class="chr-leader">${esc(t.replace(/^\[\*\]\s*/, '★ '))}</div>`);
-    } else if (/^[A-Z]/.test(t) && t.length < 60 && !/[.]$/.test(t)) {
-      html.push(`<h3 class="chr-section">${esc(t)}</h3>`);
-    } else {
-      html.push(`<div class="chr-text">${esc(t)}</div>`);
-    }
+  for (const t of d.preamble || []) html.push(prose(t));
+  for (const c of d.civs || []) {
+    html.push(`<div class="chr-civ"><a href="#/chronicle/civ/${c.i}"><b>${c.name ? esc(c.name) : 'Unnamed'}</b></a>${c.race ? ` <span class="chip">${esc(c.race.toLowerCase())}</span>` : ''}${c.entityId != null ? ' <span class="chip" title="recorded in this world\'s database">recorded</span>' : ''}</div>`);
+    for (const l of c.lines) html.push(chrLine(l));
   }
+  for (const t of d.tail || []) html.push(prose(t));
   content.innerHTML = `
     <h2>Chronicle</h2>
-    <div class="sub">The DFHack world history chronicle, as exported — civilizations, their lines of rulers, and the deeds of the world.</div>
+    <div class="sub">The DFHack world history chronicle, as exported — civilizations, their lines of rulers, and the deeds of the world. Click a civilization for its full record.</div>
     <div class="chronicle">${html.join('')}</div>`;
+});
+
+route('/chronicle/civ/:i', async ([i]) => {
+  const d = await getJSON('/api/chronicle');
+  const c = (d.civs || []).find(x => x.i === +i);
+  if (!c) { content.innerHTML = `<h2>Chronicle</h2><p class="muted">No such civilization entry.</p>`; return; }
+  let ent = null;
+  if (c.entityId != null) {
+    try { ent = await getJSON(`/api/entities/${c.entityId}`); } catch { ent = null; }
+  }
+  const e = ent && ent.entity;
+  const lines = c.lines.map(chrLine).join('');
+  const un = !c.name ? (d.unnamed || {})[chrNormRace(c.race)] : null;
+  const records = e ? `<div class="panel"><h3>World records</h3>
+      <div class="skills">
+        ${e.type ? `<span class="chip">${esc(e.type)}</span>` : ''}
+        ${e.race ? raceChip(e.race, e.raceDisplay) : ''}
+        ${e.population ? `<span class="chip mono">pop ${e.population}</span>` : ''}
+        <span class="chip mono">${(ent.members || []).length} known members</span>
+        ${(ent.sites || []).length ? `<span class="chip mono">${ent.sites.length} sites</span>` : ''}
+        ${(ent.wars || []).length ? `<span class="chip mono">${ent.wars.length} conflicts</span>` : ''}
+      </div>
+      <p style="margin-top:10px"><a href="#/civs/${e.id}">Open the full civilization page →</a></p>
+    </div>`
+    : un ? `<div class="panel"><h3>World records</h3>
+      <p class="muted">This entry is unnamed in the chronicle. The world's database holds <b>${un.count}</b> unnamed ${esc(c.race)} civilizations.</p>
+      <p><a href="#/civs?people=${encodeURIComponent(un.token)}">Browse the recorded ${esc(c.race)} civilizations →</a></p>
+    </div>`
+    : c.name ? `<div class="panel"><h3>World records</h3>
+      <p class="muted">Not among the powers recorded in this region's export — the chronicle covers the whole world, this page only its local slice.</p>
+    </div>` : '';
+  content.innerHTML = `
+    <a class="back" href="#/chronicle">← Chronicle</a>
+    <div class="figure-head"><h2>${c.name ? esc(c.name) : 'Unnamed civilization'}</h2>${c.race ? raceChip('', c.race) : ''}</div>
+    <div class="chronicle">${lines || '<p class="muted">No further detail recorded for this civilization.</p>'}</div>
+    ${records}`;
 });
 
 // ---- artifacts
@@ -2204,10 +2409,12 @@ $('#switchworld').addEventListener('click', () => { location.hash = '#/worlds'; 
 // ---------------------------------------------------------------- boot
 
 (async () => {
-  let worlds = [];
-  try { worlds = (await getJSON('/api/worlds')).worlds; }
+  let worlds = [], worldsOk = false;
+  try { worlds = (await getJSON('/api/worlds')).worlds; worldsOk = true; }
   catch (e) { console.error('worlds list failed:', e); }
-  if (WORLD && !worlds.some(w => w.id === WORLD && !w.error)) {
+  // Only drop the selection when the list genuinely loaded and the world is
+  // gone — a failed fetch (e.g. an aborted boot navigation) must not erase it.
+  if (worldsOk && WORLD && !worlds.some(w => w.id === WORLD && !w.error)) {
     WORLD = null;
     localStorage.removeItem('legends.world');
   }
