@@ -1636,17 +1636,57 @@ function drawTree(t) {
 }
 
 // ---- civilizations
+// Pie-chart widget: civilizations bucketed into Dwarven / Goblin / Human /
+// Elf / Other (Other = kobolds and the unnamed cave races, etc.).
+const CIV_PIE_CATS = [['Dwarven', /dwarf/i], ['Goblin', /goblin/i], ['Human', /human/i], ['Elf', /elf/i]];
+const CIV_PIE_COLORS = { Dwarven: 'var(--accent)', Goblin: 'var(--danger)', Human: 'var(--accent2)', Elf: 'var(--success)', Other: 'var(--purple)' };
+function civRacePie(rows) {
+  const counts = { Dwarven: 0, Goblin: 0, Human: 0, Elf: 0, Other: 0 };
+  for (const r of rows || []) {
+    const s = String(r.race || '');
+    counts[CIV_PIE_CATS.find(([, re]) => re.test(s))?.[0] || 'Other'] += r.n || 0;
+  }
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  if (!total) return '';
+  const keys = Object.keys(counts).filter(k => counts[k] > 0);
+  // SVG pie: slices run clockwise from 12 o'clock.
+  const cx = 60, cy = 60, r = 56;
+  let ang = -Math.PI / 2;
+  const slices = keys.map(k => {
+    const frac = counts[k] / total;
+    const a0 = ang, a1 = ang + frac * 2 * Math.PI;
+    ang = a1;
+    const d = frac > 0.9995
+      ? `M ${cx} ${cy - r} A ${r} ${r} 0 1 1 ${cx - 0.02} ${cy - r} Z`
+      : `M ${cx} ${cy} L ${(cx + r * Math.cos(a0)).toFixed(2)} ${(cy + r * Math.sin(a0)).toFixed(2)} A ${r} ${r} 0 ${frac > 0.5 ? 1 : 0} 1 ${(cx + r * Math.cos(a1)).toFixed(2)} ${(cy + r * Math.sin(a1)).toFixed(2)} Z`;
+    return `<path d="${d}" fill="${CIV_PIE_COLORS[k]}" stroke="var(--surface)" stroke-width="1.5"><title>${k}: ${counts[k]} of ${total} (${Math.round(frac * 100)}%)</title></path>`;
+  }).join('');
+  const legend = keys.map(k =>
+    `<div class="pie-row"><span class="pie-dot" style="background:${CIV_PIE_COLORS[k]}"></span><span>${k}</span><span class="mono muted">${counts[k]} · ${Math.round(counts[k] / total * 100)}%</span></div>`).join('');
+  return `<div class="panel">
+    <h3>Peoples by race</h3>
+    <div class="pie-flex">
+      <svg viewBox="0 0 120 120" width="132" height="132" aria-label="Pie chart of groups by race: ${keys.map(k => `${k} ${counts[k]}`).join(', ')}">${slices}</svg>
+      <div class="pie-legend">${legend}</div>
+    </div>
+  </div>`;
+}
+
 route('/civs', async (params, url) => {
   rememberBack('civ');
   const { sort, dir } = readSort(url);
   const KEYS = ['name', 'people', 'pop_min', 'pop_max', 'inv_min', 'inv_max'];
   const p = qsFrom(url, KEYS); p.set('sort', sort); p.set('dir', dir);
-  const d = await getJSON(`/api/entities?${p}`);
+  const [d, pie] = await Promise.all([
+    getJSON(`/api/entities?${p}`),
+    getJSON('/api/civ-races'),
+  ]);
   const civs = d.entities;
   const CIV_COLS = [['name', 'Name'], ['people', 'People'], ['population', 'Known members'], ['involvements', 'Conflicts']];
   content.innerHTML = `
     <h2>Civilizations &amp; Peoples</h2>
     <div class="sub">Named groups — from great civic powers to kobold bands and necromancer realms. Click a column header to sort.</div>
+    ${civRacePie(pie.rows)}
     ${fBar([
       { k: 'name', label: 'Name', type: 'text', ph: 'name contains…' },
       { k: 'people', label: 'People', type: 'select', options: (d.options && d.options.people) || [] },
@@ -1826,10 +1866,29 @@ route('/wars', async (params, url) => {
   const types = ['war', 'battle', 'site conquered', 'beast attack', 'abduction', 'theft', 'persecution', 'duel', 'journey', 'ceremony', 'performance', 'competition', 'procession', 'occasion'];
   const KEYS = ['name', 'year_min', 'year_max', 'ev_min', 'ev_max', 'site'];
   const fqs = qsFrom(url, KEYS).toString();
-  const d = await getJSON(`/api/collections?type=${encodeURIComponent(type)}${fqs ? '&' + fqs : ''}`);
+  const [d, s] = await Promise.all([
+    getJSON(`/api/collections?type=${encodeURIComponent(type)}${fqs ? '&' + fqs : ''}`),
+    getJSON('/api/war-stats'),
+  ]);
+  const c = s.counts || {};
+  // Headline stats dashboard (global — the type filter below only scopes the list).
+  const warSpan = w => (w.endYear ?? w.startYear) - w.startYear + 1; // inclusive
+  const warCard = (w, num, lbl) => w
+    ? `<div class="card"><div class="num">${num}</div><div class="lbl">${lbl}</div><div class="sub"><a href="#/wars/${w.id}">${esc(w.name || w.type)}</a> <span class="muted">Y${w.startYear}${w.endYear !== w.startYear ? '–' + w.endYear : ''}</span></div></div>`
+    : '';
+  const countCard = (n, lbl, t) => `<div class="card"><div class="num">${n || 0}</div><div class="lbl">${lbl}</div><div class="sub"><a href="#/wars?type=${encodeURIComponent(t)}">browse the list →</a></div></div>`;
+  const cards = [
+    warCard(s.biggest, s.biggest ? s.biggest.eventCount : 0, 'Biggest war · events'),
+    warCard(s.longest, s.longest ? warSpan(s.longest) : 0, 'Longest war · years'),
+    s.mostStarted ? `<div class="card"><div class="num">${s.mostStarted.n}</div><div class="lbl">Most wars started</div><div class="sub">${civLink(s.mostStarted.entityId)}</div></div>` : '',
+    countCard(c.beastAttacks, 'Beast attacks', 'beast attack'),
+    countCard(c.wars, 'Wars recorded', 'war'),
+    countCard(c.battles, 'Battles', 'battle'),
+  ].filter(Boolean).join('');
   content.innerHTML = `
     <h2>Wars &amp; Events</h2>
     <div class="sub">Event collections — the chronicles DF groups into stories.</div>
+    <div class="cards">${cards}</div>
     <div class="toolbar">${types.map(t => `<button class="${t === type ? 'primary' : ''}" onclick="location.hash='#/wars?type=${encodeURIComponent(t)}${fqs ? '&' + fqs : ''}'">${esc(t)}</button>`).join('')}</div>
     ${fBar([
       { k: 'name', label: 'Name', type: 'text', ph: 'name contains…' },
@@ -1837,13 +1896,16 @@ route('/wars', async (params, url) => {
       { k: 'ev', label: 'Events', type: 'range' },
       { k: 'site', label: 'Site', type: 'text', ph: 'site contains…' },
     ], url)}
+    <div class="list-scroll" data-cap-rows="14">
     <table class="list"><thead><tr><th>Name</th><th>Years</th><th>Events</th><th>Site</th></tr></thead><tbody>
     ${d.collections.length ? d.collections.map(c => `<tr class="click" onclick="location.hash='#/wars/${c.id}'">
       <td><b>${esc(c.name || c.type)}</b></td>
       <td class="mono">${c.startYear}${c.endYear && c.endYear !== c.startYear ? `–${c.endYear}` : ''}</td>
       <td class="mono">${c.eventCount}</td>
-      <td>${c.siteId != null ? siteLink(c.siteId) : '<span class="muted">—</span>'}</td></tr>`).join('') : emptyRow(4)}</tbody></table>`;
+      <td>${c.siteId != null ? siteLink(c.siteId) : '<span class="muted">—</span>'}</td></tr>`).join('') : emptyRow(4)}</tbody></table>
+    </div>`;
   bindFBar('#/wars', { type });
+  applyScrollCaps(content);
 });
 
 route('/wars/:id', async ([id]) => {
@@ -1879,25 +1941,101 @@ function chrLine(l) {
 }
 
 route('/chronicle', async () => {
-  const d = await getJSON('/api/chronicle');
-  if (!d.text) {
-    content.innerHTML = `<h2>Chronicle</h2><p class="muted">No chronicle uploaded. Drop the DFHack <span class="mono">world_history.txt</span> companion file on the upload screen to add one.</p>`;
-    return;
+  const [d, w] = await Promise.all([
+    getJSON('/api/chronicle'),
+    getJSON('/api/world'),
+  ]);
+  const civList = d.civs || [];
+  const namedCivs = civList.filter(c => c.name).length;
+  // "World at a glance" — orients the reader and supplies the context the raw
+  // world_history export lacks. (Replaces the old civ-size dashboard, which
+  // duplicated the Civilizations tab.)
+  const meta = w.meta || {};
+  const era = (w.eras || []).filter(e => e.startYear <= (w.yearMax ?? Infinity)).pop();
+  const span = (w.yearMin != null && w.yearMax != null) ? `years ${w.yearMin}–${w.yearMax}` : '';
+  const eraLabel = [era ? era.name : null, span].filter(Boolean).join(' · ');
+  const races = (w.races || []).slice(0, 5);
+  const glance = `
+    <div class="chr-glance">
+      <div class="chr-glance-head">
+        <span class="chr-glance-world">${esc(meta.world_name || 'Unknown world')}</span>
+        ${meta.altname ? `<span class="chr-glance-alt">${esc(meta.altname)}</span>` : ''}
+        ${eraLabel ? `<span class="chr-glance-era">${esc(eraLabel)}</span>` : ''}
+      </div>
+      <div class="chr-glance-stats">
+        <span><b>${namedCivs}</b> of <b>${civList.length}</b> civilizations have recorded history</span>
+        <span><b>${(w.counts?.figures || 0).toLocaleString()}</b> historical figures</span>
+        <span><b>${(w.living || 0).toLocaleString()}</b> still living</span>
+        <span><b>${(w.counts?.sites || 0).toLocaleString()}</b> sites</span>
+      </div>
+      ${races.length ? `<div class="chr-glance-peoples"><span class="muted">Dominant peoples</span> ${races.map(r => raceChip(r.race, r.raceDisplay)).join(' ')}</div>` : ''}
+    </div>
+    <p class="chr-intro muted">This is the world's generated chronicle — DFHack's <span class="mono">world_history.txt</span> export: a snapshot of every civilization's leadership and faith at the end of world generation. Each entry lists the deities a civilization worships and its current rulers (★), with the year each reign began. Names link to their individual records where this region's data includes them.</p>`;
+  // The world_history.txt chronicle itself, when uploaded.
+  let chronicle;
+  if (d.text) {
+    const prose = t => /^[A-Z]/.test(t) && t.length < 60 && !/[.]$/.test(t)
+      ? `<h3 class="chr-section">${esc(t)}</h3>` : `<div class="chr-text">${esc(t)}</div>`;
+    const html = [];
+    for (const t of d.preamble || []) html.push(prose(t));
+    // Named civilizations carry the real record. Nameless ones are empty
+    // placeholders (no population, no members, no history) — collapse them
+    // into one summary line instead of listing dozens of blank entries.
+    for (const c of civList) {
+      if (!c.name) continue;
+      html.push(`<div class="chr-civ"><a href="#/chronicle/civ/${c.i}"><b>${esc(c.name)}</b></a>${c.race ? ` <span class="chip">${esc(c.race.toLowerCase())}</span>` : ''}${c.entityId != null ? ' <span class="chip" title="recorded in this world\'s database">recorded</span>' : ''}</div>`);
+      for (const l of c.lines) html.push(chrLine(l));
+    }
+    const emptyCivs = civList.filter(c => !c.name);
+    if (emptyCivs.length) html.push(chrEmptySummary(emptyCivs));
+    for (const t of d.tail || []) html.push(prose(t));
+    chronicle = `<div class="chronicle">${html.join('')}</div>`;
+  } else {
+    chronicle = `<p class="muted">No chronicle uploaded. Drop the DFHack <span class="mono">world_history.txt</span> companion file on the upload screen to add one.</p>`;
   }
-  const prose = t => /^[A-Z]/.test(t) && t.length < 60 && !/[.]$/.test(t)
-    ? `<h3 class="chr-section">${esc(t)}</h3>` : `<div class="chr-text">${esc(t)}</div>`;
-  const html = [];
-  for (const t of d.preamble || []) html.push(prose(t));
-  for (const c of d.civs || []) {
-    html.push(`<div class="chr-civ"><a href="#/chronicle/civ/${c.i}"><b>${c.name ? esc(c.name) : 'Unnamed'}</b></a>${c.race ? ` <span class="chip">${esc(c.race.toLowerCase())}</span>` : ''}${c.entityId != null ? ' <span class="chip" title="recorded in this world\'s database">recorded</span>' : ''}</div>`);
-    for (const l of c.lines) html.push(chrLine(l));
-  }
-  for (const t of d.tail || []) html.push(prose(t));
   content.innerHTML = `
     <h2>Chronicle</h2>
-    <div class="sub">The DFHack world history chronicle, as exported — civilizations, their lines of rulers, and the deeds of the world. Click a civilization for its full record.</div>
-    <div class="chronicle">${html.join('')}</div>`;
+    <div class="sub">The world's historical record — a chronicle of its civilizations, their rulers, and their faith.</div>
+    ${glance}
+    <h3 class="chr-section">World history</h3>
+    ${chronicle}`;
+  bindChronicleEmpty();
 });
+
+// Summary line for the chronicle's nameless "empty" civilization entries.
+// Click (or Enter/Space) expands the per-race breakdown; hover shows it too.
+function chrEmptySummary(civs) {
+  const counts = {};
+  for (const c of civs) {
+    const r = c.race || 'unknown';
+    counts[r] = (counts[r] || 0) + 1;
+  }
+  const races = Object.entries(counts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const breakdown = races.map(([r, n]) => `${esc(r)} ×${n}`).join(' · ');
+  return `<div class="chr-empty" role="button" tabindex="0" title="${esc(breakdown)}">
+    <span class="chr-empty-arrow">▸</span>
+    <b>${civs.length} empty civilization records</b>
+    <span class="muted"> — ${races.length} minor races, no recorded history</span>
+    <div class="chr-empty-detail" hidden>${breakdown}</div>
+  </div>`;
+}
+
+function bindChronicleEmpty() {
+  for (const el of document.querySelectorAll('.chr-empty')) {
+    const toggle = () => {
+      const detail = el.querySelector('.chr-empty-detail');
+      const arrow = el.querySelector('.chr-empty-arrow');
+      if (!detail) return;
+      const show = detail.hasAttribute('hidden');
+      if (show) detail.removeAttribute('hidden'); else detail.setAttribute('hidden', '');
+      if (arrow) arrow.textContent = show ? '▾' : '▸';
+    };
+    el.addEventListener('click', toggle);
+    el.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
+    });
+  }
+}
 
 route('/chronicle/civ/:i', async ([i]) => {
   const d = await getJSON('/api/chronicle');
@@ -1970,18 +2108,21 @@ route('/artifacts/:id', async ([id]) => {
 
 // ---- library
 route('/library', async (params, url) => {
+  const { sort, dir } = readSort(url);
   const KEYS = ['title', 'author', 'form', 'style'];
-  const d = await getJSON(`/api/writings?${qsFrom(url, KEYS)}`);
+  const p = qsFrom(url, KEYS); p.set('sort', sort); p.set('dir', dir);
+  const d = await getJSON(`/api/writings?${p}`);
+  const LIB_COLS = [['title', 'Title'], ['author', 'Author'], ['form', 'Form'], ['style', 'Style']];
   content.innerHTML = `
     <h2>Library</h2>
-    <div class="sub">Written works, poems, songs and dances of the world.</div>
+    <div class="sub">Written works, poems, songs and dances of the world. Click a column header to sort — e.g. by Form to keep each kind of work together.</div>
     ${fBar([
       { k: 'title', label: 'Title', type: 'text', ph: 'title contains…' },
       { k: 'author', label: 'Author', type: 'text', ph: 'author contains…' },
       { k: 'form', label: 'Form', type: 'select', options: (d.options && d.options.form) || [] },
       { k: 'style', label: 'Style', type: 'select', options: (d.options && d.options.style) || [] },
     ], url)}
-    <div class="panel"><h3>Works</h3><table class="list"><thead><tr><th>Title</th><th>Author</th><th>Form</th><th>Style</th></tr></thead><tbody>
+    <div class="panel"><h3>Works</h3><table class="list"><thead><tr>${LIB_COLS.map(([k, l]) => srtTh(l, k, { sort, dir })).join('')}</tr></thead><tbody>
     ${d.works.length ? d.works.map(w => `<tr class="click" onclick="${w.authorId != null ? `location.hash='#/figures/${w.authorId}'` : ''}">
       <td><b>“${esc(w.title)}”</b></td>
       <td>${w.authorId != null ? figLink(w.authorId) : '<span class="muted">unknown</span>'}</td>
@@ -1989,7 +2130,8 @@ route('/library', async (params, url) => {
       <td class="muted">${esc(w.style || '')}</td></tr>`).join('') : emptyRow(4)}</tbody></table></div>
     <div class="panel"><h3>Forms</h3>${['poetic', 'musical', 'dance'].map(k =>
     `<div style="margin:6px 0"><span class="chip era">${k}</span> ${d.forms.filter(f => f.kind === k).map(f => `<span class="chip">${esc(f.name)}</span>`).join('')}</div>`).join('')}</div>`;
-  bindFBar('#/library', {});
+  bindFBar('#/library', { sort, dir });
+  bindSort(sort, dir, '#/library', Object.fromEntries(qsFrom(url, KEYS)));
 });
 
 // ---------------------------------------------------------------- router

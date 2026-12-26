@@ -521,6 +521,13 @@ const routes = {
              elev, tiles: one('SELECT COUNT(*) AS c FROM region_tiles WHERE region_id=?', p.id).c };
   },
 
+  // Group counts per race over every entity on the /civs tab (civilizations,
+  // site governments, nomadic groups, religions, …) — feeds its pie widget.
+  'GET /api/civ-races': () => ({
+    rows: q(`SELECT COALESCE(race_display, race) AS race, COUNT(*) AS n
+      FROM entities GROUP BY 1 ORDER BY n DESC`),
+  }),
+
   'GET /api/entities': (p, url) => {
     const SORTS = {
       name: 'e.name COLLATE NOCASE',
@@ -964,6 +971,29 @@ const routes = {
     return { total, events: rows };
   },
 
+  // Summary dashboard for the Wars & Events tab — global headline stats over
+  // every collection type (independent of the type filter on the list below).
+  'GET /api/war-stats': () => {
+    const evCount = `(SELECT COUNT(*) FROM collection_events ce WHERE ce.collection_id=c.id)`;
+    const col = `c.id, c.name, c.type, c.start_year AS startYear, c.end_year AS endYear, ${evCount} AS eventCount`;
+    const biggest = one(`SELECT ${col} FROM event_collections c WHERE c.type='war'
+      ORDER BY eventCount DESC, (c.end_year - c.start_year) DESC, c.id LIMIT 1`);
+    const longest = one(`SELECT ${col} FROM event_collections c WHERE c.type='war'
+      ORDER BY (c.end_year - c.start_year) DESC, eventCount DESC, c.id LIMIT 1`);
+    const mostStarted = one(`SELECT cc.entity_id AS entityId, COUNT(*) AS n
+      FROM collection_civs cc JOIN event_collections c ON c.id=cc.collection_id
+      WHERE c.type='war' AND cc.role='aggressor'
+      GROUP BY cc.entity_id ORDER BY n DESC, cc.entity_id LIMIT 1`);
+    const counts = one(`SELECT
+      COALESCE(SUM(type='war'), 0) AS wars,
+      COALESCE(SUM(type='battle'), 0) AS battles,
+      COALESCE(SUM(type='beast attack'), 0) AS beastAttacks,
+      COALESCE(SUM(type='duel'), 0) AS duels,
+      COALESCE(SUM(type='site conquered'), 0) AS sitesTaken
+      FROM event_collections`);
+    return { biggest, longest, mostStarted, counts };
+  },
+
   'GET /api/collections': (p, url) => {
     const where = ['1=1'];
     const args = [];
@@ -1005,13 +1035,26 @@ const routes = {
     eqWhere(where, args, url, 'form', 'w.form');
     eqWhere(where, args, url, 'style', 'w.style');
     const w = whereClause(where);
+    // Sortable columns (same srtTh pattern as /civs, /regions, …); NULL
+    // authors sort last via the IS NULL trick.
+    const SORTS = {
+      title: 'w.title COLLATE NOCASE',
+      author: 'f.name COLLATE NOCASE',
+      form: 'w.form COLLATE NOCASE',
+      style: 'w.style COLLATE NOCASE',
+    };
+    const sortKey = SORTS[url.searchParams.get('sort')] || null;
+    const dir = url.searchParams.get('dir') === 'desc' ? 'DESC' : 'ASC';
+    const order = sortKey
+      ? `ORDER BY ${sortKey} IS NULL, ${sortKey} ${dir}, w.id ${dir}`
+      : 'ORDER BY w.id';
     return {
       works: q(`SELECT w.id,w.title,w.author_hfid AS authorId,f.name AS author,
         w.form,w.style,fo.name AS formName FROM written_contents w
       LEFT JOIN figures f ON f.id=w.author_hfid
       LEFT JOIN forms fo ON fo.id=w.form_id AND
         ((w.form='poem' AND fo.kind='poetic') OR (w.form='musical composition' AND fo.kind='musical') OR (w.form='dance' AND fo.kind='dance'))
-      ${w} ORDER BY w.id`, ...args),
+      ${w} ${order}`, ...args),
       forms: q('SELECT kind,id,name FROM forms ORDER BY kind,id'),
       options: {
         form: q(`SELECT DISTINCT form AS v FROM written_contents WHERE form IS NOT NULL AND form<>'' ORDER BY v`).map(r => r.v),
