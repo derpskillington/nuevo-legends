@@ -2076,19 +2076,45 @@ route('/chronicle/civ/:i', async ([i]) => {
 // ---- artifacts
 route('/artifacts', async (params, url) => {
   rememberBack('artifact');
-  const KEYS = ['name', 'site'];
+  const KEYS = ['name', 'site', 'category'];
   const d = await getJSON(`/api/artifacts?${qsFrom(url, KEYS)}`);
   const arts = d.artifacts;
+  // Dashboard: one widget per artifact type category (global counts). Clicking
+  // toggles the ?category= filter; the table below reflects it.
+  const activeCat = url.searchParams.get('category') || '';
+  const catUrl = name => {
+    const sp = new URLSearchParams(url.searchParams);
+    if (name && name !== activeCat) sp.set('category', name); else sp.delete('category');
+    return `#/artifacts?${sp.toString()}`;
+  };
+  const cats = d.categories || [];
+  const total = cats.reduce((s, c) => s + c.count, 0);
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  const card = (catName, label, count, active) => `
+    <div class="card click ${active ? 'active' : ''}" onclick="location.hash='${catUrl(catName)}'">
+      <div class="num">${count.toLocaleString()}</div>
+      <div class="lbl">${esc(label)}</div>
+    </div>`;
+  const dash = `
+    <div class="cards">
+      ${card('', 'All artifacts', total, !activeCat)}
+      ${cats.map(c => card(c.name, c.name, c.count, c.name === activeCat)).join('')}
+    </div>`;
   content.innerHTML = `
     <h2>Artifacts</h2>
-    <div class="sub">Named objects of legend.</div>
+    <div class="sub">Named objects of legend, grouped by type. Click a category widget to filter; click an artifact for its creation history.</div>
+    ${dash}
     ${fBar([
       { k: 'name', label: 'Artifact', type: 'text', ph: 'name contains…' },
       { k: 'site', label: 'Held at', type: 'select', options: [{ v: 'unstored', l: '— unstored —' }, ...((d.options && d.options.site) || [])] },
     ], url)}
-    <div class="toolbar"><span class="count">${arts.length} artifacts</span></div>
-    <table class="list"><thead><tr><th>Artifact</th><th>Held at</th></tr></thead><tbody>
-    ${arts.length ? arts.map(a => `<tr class="click" onclick="location.hash='#/artifacts/${a.id}'"><td><b>${esc(a.name)}</b></td><td>${a.siteId != null ? siteLink(a.siteId) : '<span class="muted">unstored</span>'}</td></tr>`).join('') : emptyRow(2)}</tbody></table>`;
+    <div class="toolbar"><span class="count">${arts.length} artifacts${activeCat ? ` — ${esc(activeCat)}` : ''}</span></div>
+    <table class="list"><thead><tr><th>Artifact</th><th>Type</th><th>Material</th><th>Location</th></tr></thead><tbody>
+    ${arts.length ? arts.map(a => `<tr class="click" onclick="location.hash='#/artifacts/${a.id}'">
+      <td><b>${esc(a.name)}</b></td>
+      <td class="muted">${a.itemType ? esc(cap(a.itemType)) : '—'}</td>
+      <td class="muted">${a.mat ? esc(a.mat) : '—'}</td>
+      <td>${a.holderId != null ? `carried by ${figLink(a.holderId)}` : a.siteId != null ? siteLink(a.siteId) : '<span class="muted">unstored</span>'}</td></tr>`).join('') : emptyRow(4)}</tbody></table>`;
   bindFBar('#/artifacts', {});
 });
 
@@ -2102,27 +2128,52 @@ route('/artifacts/:id', async ([id]) => {
   });
   content.innerHTML = `
     <a class="back" href="${backHref('artifact', '#/artifacts')}">← Artifacts</a>
-    <div class="figure-head"><h2>${esc(a?.name || `artifact #${id}`)}</h2>${a && a.siteId != null ? `<span class="chip">stored at ${siteLink(a.siteId)}</span>` : '<span class="chip">unstored</span>'}</div>
+    <div class="figure-head"><h2>${esc(a?.name || `artifact #${id}`)}</h2>${
+      a && a.holderId != null ? `<span class="chip">carried by ${figLink(a.holderId)}</span>`
+      : a && a.siteId != null ? `<span class="chip">stored at ${siteLink(a.siteId)}</span>`
+      : '<span class="chip">unstored</span>'}${a && a.itemType ? ` <span class="chip">${esc(a.itemType)}</span>` : ''}${a && a.mat ? ` <span class="chip">${esc(a.mat)}</span>` : ''}</div>
     <div class="panel"><h3>Creation</h3>${eventTimeline(mine.length ? mine : created.events.slice(0, 3))}</div>`;
 });
 
 // ---- library
 route('/library', async (params, url) => {
   const { sort, dir } = readSort(url);
-  const KEYS = ['title', 'author', 'form', 'style'];
+  const KEYS = ['title', 'author', 'style', 'category'];
   const p = qsFrom(url, KEYS); p.set('sort', sort); p.set('dir', dir);
   const d = await getJSON(`/api/writings?${p}`);
   const LIB_COLS = [['title', 'Title'], ['author', 'Author'], ['form', 'Form'], ['style', 'Style']];
+  const activeCat = url.searchParams.get('category') || '';
+  // Dashboard: one widget per form category (global counts). Clicking a widget
+  // toggles the ?category= filter; the Works table below reflects it. The
+  // category widgets supersede the old single-form dropdown.
+  const catUrl = name => {
+    const sp = new URLSearchParams(url.searchParams);
+    if (name && name !== activeCat) sp.set('category', name); else sp.delete('category');
+    sp.set('sort', sort); sp.set('dir', dir);
+    return `#/library?${sp.toString()}`;
+  };
+  const cats = d.categories || [];
+  const total = cats.reduce((s, c) => s + c.count, 0);
+  const card = (catName, label, count, active) => `
+    <div class="card click ${active ? 'active' : ''}" onclick="location.hash='${catUrl(catName)}'">
+      <div class="num">${count.toLocaleString()}</div>
+      <div class="lbl">${esc(label)}</div>
+    </div>`;
+  const dash = `
+    <div class="cards">
+      ${card('', 'All works', total, !activeCat)}
+      ${cats.map(c => card(c.name, c.name, c.count, c.name === activeCat)).join('')}
+    </div>`;
   content.innerHTML = `
     <h2>Library</h2>
-    <div class="sub">Written works, poems, songs and dances of the world. Click a column header to sort — e.g. by Form to keep each kind of work together.</div>
+    <div class="sub">Written works of the world, grouped by form. Click a category widget to filter the shelf; click a column header to sort.</div>
+    ${dash}
     ${fBar([
       { k: 'title', label: 'Title', type: 'text', ph: 'title contains…' },
       { k: 'author', label: 'Author', type: 'text', ph: 'author contains…' },
-      { k: 'form', label: 'Form', type: 'select', options: (d.options && d.options.form) || [] },
       { k: 'style', label: 'Style', type: 'select', options: (d.options && d.options.style) || [] },
     ], url)}
-    <div class="panel"><h3>Works</h3><table class="list"><thead><tr>${LIB_COLS.map(([k, l]) => srtTh(l, k, { sort, dir })).join('')}</tr></thead><tbody>
+    <div class="panel"><h3>Works${activeCat ? ` <span class="muted">— ${esc(activeCat)}</span>` : ''} <span class="muted">(${d.works.length.toLocaleString()})</span></h3><table class="list"><thead><tr>${LIB_COLS.map(([k, l]) => srtTh(l, k, { sort, dir })).join('')}</tr></thead><tbody>
     ${d.works.length ? d.works.map(w => `<tr class="click" onclick="${w.authorId != null ? `location.hash='#/figures/${w.authorId}'` : ''}">
       <td><b>“${esc(w.title)}”</b></td>
       <td>${w.authorId != null ? figLink(w.authorId) : '<span class="muted">unknown</span>'}</td>

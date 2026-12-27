@@ -334,8 +334,12 @@ function importXml(root, con) {
   if (artsEl) for (const a of artsEl.findall('artifact')) {
     const item = a.find('item');
     const name = item ? item.findtext('name_string') : undefined;
-    con.execute('INSERT INTO artifacts(id,name,site_id) VALUES(?,?,?)',
-      [toInt(a.findtext('id')), name === undefined ? null : name, toInt(a.findtext('site_id'))]);
+    // holder_hfid: the figure carrying/wielding the artifact (mutually
+    // exclusive with site_id in the base export). Enrichment (mergePlus) only
+    // UPDATEs item_type/subtype/mat, so this survives plus-merging.
+    con.execute('INSERT INTO artifacts(id,name,site_id,holder_id) VALUES(?,?,?,?)',
+      [toInt(a.findtext('id')), name === undefined ? null : name, toInt(a.findtext('site_id')),
+       toInt(a.findtext('holder_hfid'))]);
   }
 
   // ---- figures ----
@@ -569,6 +573,7 @@ const MIGRATIONS = [
   ['sites', 'subname', 'TEXT'], ['sites', 'owner_name', 'TEXT'],
   ['sites', 'parent_civ_name', 'TEXT'], ['sites', 'structures', 'TEXT'],
   ['artifacts', 'item_type', 'TEXT'], ['artifacts', 'item_subtype', 'TEXT'], ['artifacts', 'mat', 'TEXT'],
+  ['artifacts', 'holder_id', 'INTEGER'],
   ['entities', 'type', 'TEXT'],
   ['entity_populations', 'population', 'INTEGER'],
   ['written_contents', 'author_name', 'TEXT'], ['written_contents', 'refs', 'TEXT'],

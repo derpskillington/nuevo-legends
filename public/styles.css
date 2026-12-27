@@ -105,6 +105,9 @@ button.primary:hover { filter: brightness(1.1); color: #1a1408; }
 .card .num { font-size: 24px; font-weight: 700; color: var(--accent); }
 .card .lbl { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .4px; }
 .card .sub { font-size: 12px; margin-top: 6px; line-height: 1.5; }
+.card.click { cursor: pointer; }
+.card.click:hover { border-color: var(--accent); }
+.card.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 
 /* civ-race pie widget */
 .pie-flex { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }

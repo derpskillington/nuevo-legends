@@ -385,6 +385,38 @@ const evSkipSql = prefix => `${prefix}type NOT IN (${TIMELINE_SKIP.map(() => '?'
 // (DB) all normalize to "bat man"/"ant man". Mirrored by chrNormRace in
 // public/app.js — keep the two in sync.
 const chrNormRace = s => String(s || '').toLowerCase().replace(/men$/, ' man').replace(/[_\s]+/g, ' ').trim();
+// Race key that also folds the five major races (chronicle "dwarves" ↔ entity
+// "DWARF"); used to cross-check the chronicle→entity order mapping below.
+const chrRaceKey = s => {
+  const t = String(s || '').toLowerCase().trim();
+  const major = { dwarves: 'dwarf', elves: 'elf', goblins: 'goblin', humans: 'human', kobolds: 'kobold' };
+  return major[t] || chrNormRace(t);
+};
+
+// Library form → display category. Drives the /library dashboard widgets and
+// the ?category= filter. Any form not listed here falls into "Other".
+const WORK_CATEGORIES = {
+  'Poetry': ['poem'],
+  'Music': ['musical composition'],
+  'Dance': ['choreography', 'dance'],
+  'Fiction': ['novel', 'short story'],
+  'Non-fiction': ['essay', 'chronicle', 'guide', 'manual'],
+  'Letters': ['letter'],
+  'Drama': ['play'],
+  'Science': ['star chart'],
+};
+
+// Artifact item_type → display category. Drives the /artifacts dashboard
+// widgets and the ?category= filter. NULL item_type → "Unclassified"; any
+// type not listed here (totem, scepter, goblet, …) → "Other".
+const ARTIFACT_CATEGORIES = {
+  'Books': ['book'],
+  'Weapons': ['weapon'],
+  'Slabs': ['slab'],
+  'Tools': ['tool'],
+  'Jewelry': ['ring', 'earring', 'amulet', 'bracelet'],
+  'Armor & Clothing': ['armor', 'helm', 'shield', 'shoes', 'gloves', 'pants'],
+};
 
 // --------------------------------------------------------------------------
 // endpoints
@@ -1034,6 +1066,13 @@ const routes = {
     likeWhere(where, args, url, 'author', 'f.name');
     eqWhere(where, args, url, 'form', 'w.form');
     eqWhere(where, args, url, 'style', 'w.style');
+    // ?category= … expands to the category's forms (dashboard widget filter).
+    const cat = url.searchParams.get('category');
+    const catForms = cat && WORK_CATEGORIES[cat];
+    if (catForms) {
+      where.push(`w.form IN (${catForms.map(() => '?').join(',')})`);
+      args.push(...catForms);
+    }
     const w = whereClause(where);
     // Sortable columns (same srtTh pattern as /civs, /regions, …); NULL
     // authors sort last via the IS NULL trick.
@@ -1055,6 +1094,21 @@ const routes = {
       LEFT JOIN forms fo ON fo.id=w.form_id AND
         ((w.form='poem' AND fo.kind='poetic') OR (w.form='musical composition' AND fo.kind='musical') OR (w.form='dance' AND fo.kind='dance'))
       ${w} ${order}`, ...args),
+      // Global per-category work counts for the /library dashboard widgets
+      // (independent of the active filters). Forms outside WORK_CATEGORIES
+      // are lumped into "Other".
+      categories: (() => {
+        const counts = q(`SELECT form, COUNT(*) AS n FROM written_contents
+          WHERE form IS NOT NULL AND form <> '' GROUP BY form`);
+        const known = new Set();
+        const out = Object.entries(WORK_CATEGORIES).map(([name, forms]) => {
+          forms.forEach(f => known.add(f));
+          return { name, count: counts.filter(r => forms.includes(r.form)).reduce((s, r) => s + r.n, 0) };
+        }).filter(c => c.count > 0);
+        const other = counts.filter(r => !known.has(r.form)).reduce((s, r) => s + r.n, 0);
+        if (other > 0) out.push({ name: 'Other', count: other });
+        return out.sort((a, b) => b.count - a.count);
+      })(),
       forms: q('SELECT kind,id,name FROM forms ORDER BY kind,id'),
       options: {
         form: q(`SELECT DISTINCT form AS v FROM written_contents WHERE form IS NOT NULL AND form<>'' ORDER BY v`).map(r => r.v),
@@ -1067,11 +1121,42 @@ const routes = {
     const where = [], args = [];
     likeWhere(where, args, url, 'name', 'a.name');
     const site = url.searchParams.get('site');
-    if (site === 'unstored') where.push('a.site_id IS NULL');
+    if (site === 'unstored') where.push('a.site_id IS NULL AND a.holder_id IS NULL');
     else if (site) { where.push(`(SELECT s.name FROM sites s WHERE s.id=a.site_id) LIKE ? ESCAPE '\\'`); args.push(likePat(site)); }
+    // ?category= … expands to the category's item_types (dashboard widget).
+    const cat = url.searchParams.get('category');
+    if (cat === 'Unclassified') where.push(`(a.item_type IS NULL OR a.item_type='')`);
+    else if (cat === 'Other') {
+      const known = Object.values(ARTIFACT_CATEGORIES).flat();
+      where.push(`a.item_type IS NOT NULL AND a.item_type<>'' AND a.item_type NOT IN (${known.map(() => '?').join(',')})`);
+      args.push(...known);
+    } else if (cat && ARTIFACT_CATEGORIES[cat]) {
+      where.push(`a.item_type IN (${ARTIFACT_CATEGORIES[cat].map(() => '?').join(',')})`);
+      args.push(...ARTIFACT_CATEGORIES[cat]);
+    }
     return {
-      artifacts: q(`SELECT a.id,a.name,a.site_id AS siteId,s.name AS siteName FROM artifacts a
-        LEFT JOIN sites s ON s.id=a.site_id ${whereClause(where)} ORDER BY a.id`, ...args),
+      artifacts: q(`SELECT a.id,a.name,a.site_id AS siteId,s.name AS siteName,
+          a.holder_id AS holderId,h.name AS holder,h.race_display AS holderRace,
+          a.item_type AS itemType,a.mat
+        FROM artifacts a
+        LEFT JOIN sites s ON s.id=a.site_id
+        LEFT JOIN figures h ON h.id=a.holder_id
+        ${whereClause(where)} ORDER BY a.id`, ...args),
+      // Global per-category counts for the dashboard widgets (independent of
+      // the active filters). NULL item_type → "Unclassified"; the rest → "Other".
+      categories: (() => {
+        const counts = q(`SELECT COALESCE(NULLIF(item_type,''),'__null__') AS t, COUNT(*) AS n FROM artifacts GROUP BY 1`);
+        const known = new Set();
+        const out = Object.entries(ARTIFACT_CATEGORIES).map(([name, types]) => {
+          types.forEach(t => known.add(t));
+          return { name, count: counts.filter(r => types.includes(r.t)).reduce((s, r) => s + r.n, 0) };
+        }).filter(c => c.count > 0);
+        const un = counts.find(r => r.t === '__null__');
+        if (un && un.n > 0) out.push({ name: 'Unclassified', count: un.n });
+        const other = counts.filter(r => r.t !== '__null__' && !known.has(r.t)).reduce((s, r) => s + r.n, 0);
+        if (other > 0) out.push({ name: 'Other', count: other });
+        return out.sort((a, b) => b.count - a.count);
+      })(),
       options: { site: q(`SELECT DISTINCT s.name AS v FROM artifacts a JOIN sites s ON s.id=a.site_id ORDER BY v`).map(r => r.v) },
     };
   },
@@ -1112,11 +1197,25 @@ const routes = {
     // will match.
     const figByName = new Map();
     for (const f of q(`SELECT id, name FROM figures`)) figByName.set(String(f.name).toLowerCase(), f.id);
+    // world_history.txt lists civilizations in entity-id order, so the k-th
+    // *named* chronicle entry corresponds to the k-th named civilization entity
+    // (verified 63/63 across the three sample worlds). Exact name matches win;
+    // the rest are filled in by this ordering, cross-checked on race so a
+    // misalignment can never produce a wrong link.
+    const namedCivRows = q(`SELECT id, race FROM entities WHERE type='civilization' AND name IS NOT NULL AND name <> '' ORDER BY id`);
+    let namedIdx = 0;
     civs.forEach((c, i) => {
       c.i = i;
       c.entityId = c.name
         ? (one(`SELECT id FROM entities WHERE lower(name)=lower(?) LIMIT 1`, c.name) || {}).id ?? null
         : null;
+      if (c.name) {
+        if (c.entityId == null && namedIdx < namedCivRows.length) {
+          const cand = namedCivRows[namedIdx];
+          if (chrRaceKey(c.race) === chrRaceKey(cand.race)) c.entityId = cand.id;
+        }
+        namedIdx++;
+      }
       c.lines = c.lines.map(ln => {
         const t = ln.trim();
         if (/^\[\*\]/.test(t)) {

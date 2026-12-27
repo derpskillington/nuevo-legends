@@ -68,7 +68,7 @@ CREATE TABLE IF NOT EXISTS sites(
   parent_civ_name TEXT, structures TEXT);
 
 CREATE TABLE IF NOT EXISTS artifacts(
-  id INTEGER PRIMARY KEY, name TEXT, site_id INTEGER,
+  id INTEGER PRIMARY KEY, name TEXT, site_id INTEGER, holder_id INTEGER,
   item_type TEXT, item_subtype TEXT, mat TEXT);
 
 CREATE TABLE IF NOT EXISTS site_properties(
